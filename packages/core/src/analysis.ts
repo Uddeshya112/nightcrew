@@ -23,6 +23,8 @@ export interface VideoFacts {
   comments: number;
   live: boolean;
   privacy: string;
+  /** Set when the source says so itself. Otherwise the length decides. */
+  short?: boolean;
 }
 export interface DayRow {
   day: string;
@@ -96,11 +98,14 @@ export function watchingAt(curve: CurvePoint[] | null, duration: number, second:
   return Math.round(p[1] * 1000) / 10;
 }
 
-export const isShort = (v: { duration: number }) => v.duration > 0 && v.duration <= SHORT_MAX_SECONDS;
+export const isShort = (v: { duration: number; short?: boolean | null }) =>
+  v.short ?? (v.duration > 0 && v.duration <= SHORT_MAX_SECONDS);
 
 export interface Usual {
   short?: number;
   long?: number;
+  /** Both kinds together, for a channel too small to judge each on its own. */
+  any?: number;
 }
 /**
  * A channel's usual views: the median, kept apart for Shorts and long videos because they
@@ -108,21 +113,23 @@ export interface Usual {
  */
 export function usualViews(videos: VideoFacts[], now = Date.now()): Usual {
   const out: Usual = {};
+  const settled = videos.filter((v) => !v.live && ageInDays(v.publishedAt, now) >= 4);
   for (const kind of ['short', 'long'] as const) {
-    const views = videos
-      .filter((v) => !v.live && isShort(v) === (kind === 'short') && ageInDays(v.publishedAt, now) >= 4)
-      .map((v) => v.views);
+    const views = settled.filter((v) => isShort(v) === (kind === 'short')).map((v) => v.views);
     if (views.length >= 4) out[kind] = Math.round(median(views));
   }
+  if (settled.length >= 4) out.any = Math.round(median(settled.map((v) => v.views)));
   return out;
 }
+export const usualFor = (v: { duration: number; short?: boolean | null }, usual: Usual) =>
+  (isShort(v) ? usual.short : usual.long) ?? usual.any;
 
 export interface Outlier extends VideoFacts {
   usual: number;
   ratio: number;
 }
 export function outlier(v: VideoFacts, usual: Usual): Outlier | null {
-  const base = isShort(v) ? usual.short : usual.long;
+  const base = usualFor(v, usual);
   if (!base || v.views < 500 || v.live) return null;
   return { ...v, usual: base, ratio: Math.round((v.views / base) * 10) / 10 };
 }

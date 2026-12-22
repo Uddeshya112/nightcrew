@@ -1,5 +1,5 @@
 import { messageOf } from '@/server/errors.ts';
-import { publicChannel } from '@/server/public-channel.ts';
+import { publicChannel } from '@/server/youtube-public.ts';
 
 /** Public facts about a public channel. Browsers cannot read YouTube's feed themselves. Nothing is stored. */
 export async function GET(req: Request) {

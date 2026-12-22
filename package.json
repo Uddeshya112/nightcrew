@@ -1,7 +1,7 @@
 {
   "name": "nightcrew",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "license": "MIT",
   "type": "module",
   "workspaces": [
@@ -18,10 +18,13 @@
     "migrate": "node scripts/migrate.mjs",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/companion --noEmit && tsc -p apps/web --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm test",
-    "e2e": "playwright test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "e2e": "playwright test",
+    "lint": "biome check",
+    "fix": "biome check --write"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.15.0",
     "postgres": "^3.4.11",

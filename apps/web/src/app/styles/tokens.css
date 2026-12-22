@@ -1,0 +1,73 @@
+/*
+ * Nightcrew borrows its look from the editing timeline, which every creator already reads fluently.
+ * Surfaces are the neutral grey of editing software. Colour is kept for clips and always means the same
+ * thing: the stage a video is in. See docs/DESIGN.md.
+ */
+:root,
+[data-theme='dark'] {
+  --ground: oklch(0.243 0.004 265);
+  --surface: oklch(0.288 0.005 265);
+  --raised: oklch(0.345 0.006 265);
+  --line: oklch(0.402 0.006 265);
+  --ink: oklch(0.955 0.002 265);
+  --quiet: oklch(0.745 0.007 265);
+  --key: oklch(0.955 0.002 265);
+  --on-key: oklch(0.21 0.005 265);
+  --shade: oklch(0.12 0.005 265 / 0.62);
+  color-scheme: dark;
+}
+[data-theme='light'] {
+  --ground: oklch(0.915 0.004 265);
+  --surface: oklch(0.955 0.003 265);
+  --raised: oklch(0.99 0.001 265);
+  --line: oklch(0.83 0.006 265);
+  --ink: oklch(0.235 0.008 265);
+  --quiet: oklch(0.455 0.012 265);
+  --key: oklch(0.235 0.008 265);
+  --on-key: oklch(0.98 0.001 265);
+  --shade: oklch(0.25 0.01 265 / 0.45);
+  color-scheme: light;
+}
+
+:root {
+  /* Clip colours, one per stage. They carry dark text in both themes. */
+  --decide: oklch(0.85 0.135 90);
+  --write: oklch(0.775 0.09 250);
+  --make: oklch(0.765 0.105 305);
+  --publish: oklch(0.8 0.125 165);
+  --live: oklch(0.72 0.018 265);
+  --trouble: oklch(0.735 0.15 18);
+  --on-clip: oklch(0.2 0.015 265);
+  /* The playhead: now. Nothing else is this colour. */
+  --head: oklch(0.67 0.215 30);
+
+  --face: 'Anek Latin Variable', 'Anek Devanagari Variable', 'Nirmala UI', system-ui, sans-serif;
+  /* The width axis carries the hierarchy: headlines run wide, figures and times run narrow. */
+  --wide: 116%;
+  --narrow: 82%;
+
+  --t-small: 0.875rem;
+  --t-body: 1rem;
+  --t-3: 1.125rem;
+  --t-2: 1.375rem;
+  --t-1: clamp(1.6rem, 1.25rem + 1.5vw, 2.25rem);
+
+  --r-clip: 5px;
+  --r-control: 8px;
+  --r-surface: 12px;
+}
+[data-stage='decide'] {
+  --clip: var(--decide);
+}
+[data-stage='write'] {
+  --clip: var(--write);
+}
+[data-stage='make'] {
+  --clip: var(--make);
+}
+[data-stage='publish'] {
+  --clip: var(--publish);
+}
+[data-stage='live'] {
+  --clip: var(--live);
+}

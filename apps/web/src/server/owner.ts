@@ -17,7 +17,9 @@ export function makePass(now = Date.now()): string {
 export function passIsValid(pass: string | undefined, now = Date.now()): boolean {
   const [exp, keyId, mac] = (pass ?? '').split('.');
   if (!exp || !keyId || !mac) return false;
-  return same(mac, sign(`${exp}.${keyId}`)) && keyId === sha256(env().OWNER_KEY).slice(0, 16) && Number(exp) > now / 1000;
+  return (
+    same(mac, sign(`${exp}.${keyId}`)) && keyId === sha256(env().OWNER_KEY).slice(0, 16) && Number(exp) > now / 1000
+  );
 }
 
 export async function isOwner(): Promise<boolean> {
@@ -38,7 +40,13 @@ export function mayTry(address: string, now = Date.now()): boolean {
 
 export async function letIn(key: string): Promise<boolean> {
   if (!same(key, env().OWNER_KEY)) return false;
-  (await cookies()).set(COOKIE, makePass(), { httpOnly: true, secure: env().PUBLIC_URL.startsWith('https'), sameSite: 'lax', maxAge: YEAR, path: '/' });
+  (await cookies()).set(COOKIE, makePass(), {
+    httpOnly: true,
+    secure: env().PUBLIC_URL.startsWith('https'),
+    sameSite: 'lax',
+    maxAge: YEAR,
+    path: '/',
+  });
   return true;
 }
 export async function leave(): Promise<void> {

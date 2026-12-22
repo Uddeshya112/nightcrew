@@ -11,7 +11,7 @@ export interface Preferences {
   dailyHour: number;
   timeZone: string;
 }
-const DEFAULTS: Preferences = { brain: 'auto', dailyOn: true, dailyHour: 7, timeZone: 'Asia/Kolkata' };
+const DEFAULTS: Preferences = { brain: 'auto', dailyOn: true, dailyHour: 5, timeZone: 'Asia/Kolkata' };
 
 export async function preferences(): Promise<Preferences> {
   const [row] = await db()<{ value: Partial<Preferences> }[]>`select value from settings where key = 'preferences'`;

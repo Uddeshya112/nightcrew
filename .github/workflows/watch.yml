@@ -1,0 +1,25 @@
+name: Watch
+# Looks at the site shortly before and after the morning shift (5:00 in India). Render's free server can get
+# stuck while waking up, and only a new deploy frees it.
+on:
+  schedule:
+    - cron: "10 23 * * *"
+    - cron: "50 0 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          SITE: https://nightcrew.onrender.com/api/health
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl --fail --silent --max-time 90 "$SITE"; then echo " is up"; exit 0; fi
+            sleep 30
+          done
+          if [ -z "$HOOK" ]; then echo "::error::The site does not wake up. Press Manual Deploy in Render."; exit 1; fi
+          curl --fail --silent --show-error -X POST "$HOOK" > /dev/null
+          echo "::warning::The site was stuck and is being deployed again."

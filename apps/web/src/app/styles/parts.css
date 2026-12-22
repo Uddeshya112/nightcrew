@@ -1,0 +1,408 @@
+/* Layout helpers */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.row.between {
+  justify-content: space-between;
+}
+.row.tight {
+  gap: 6px;
+}
+.row.nowrap {
+  flex-wrap: nowrap;
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+.stack.close {
+  gap: 8px;
+}
+.stack.far {
+  gap: 36px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.quiet {
+  color: var(--quiet);
+}
+.small {
+  font-size: var(--t-small);
+}
+.figure {
+  font-stretch: var(--narrow);
+  font-variant-numeric: tabular-nums;
+}
+.bad {
+  color: color-mix(in oklch, var(--trouble), var(--ink) 25%);
+}
+.good {
+  color: color-mix(in oklch, var(--publish), var(--ink) 25%);
+}
+[data-theme='light'] .bad {
+  color: oklch(0.48 0.17 22);
+}
+[data-theme='light'] .good {
+  color: oklch(0.43 0.1 165);
+}
+.prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A surface holds one thing you work on. Plain reading sits directly on the ground. */
+.surface {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-content: start;
+  padding: 20px 22px;
+  border-radius: var(--r-surface);
+  background: var(--surface);
+}
+.inset {
+  padding: 12px 14px;
+  border-radius: var(--r-control);
+  background: var(--ground);
+}
+.empty {
+  max-width: 62ch;
+  color: var(--quiet);
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 12px 16px;
+  border-radius: var(--r-control);
+  background: var(--surface);
+}
+.notice[data-tone='trouble'] {
+  box-shadow: inset 4px 0 0 var(--trouble);
+}
+
+/* A clip: a video wherever it appears. The bar carries its name and the colour of its stage. */
+.clip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  overflow: hidden;
+  border-radius: var(--r-clip);
+  background: color-mix(in oklab, var(--clip) 17%, var(--surface));
+  text-decoration: none;
+}
+.clip-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px 6px;
+  background: var(--clip);
+  color: var(--on-clip);
+  font-weight: 620;
+  line-height: 1.3;
+}
+.clip-bar span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.clip-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 12px 13px;
+}
+a.clip:hover .clip-bar {
+  background: color-mix(in oklab, var(--clip), white 22%);
+}
+
+/* How far production is: one block per step. */
+.track {
+  display: flex;
+  gap: 3px;
+}
+.track i {
+  flex: 1;
+  height: 5px;
+  border-radius: 2px;
+  background: color-mix(in oklch, var(--clip, var(--quiet)) 28%, transparent);
+}
+.track i[data-done='true'] {
+  background: var(--clip, var(--quiet));
+}
+
+/* Lists with one line per entry */
+.lines > li,
+.lines > div {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.lines > :first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.lines > :last-child {
+  padding-bottom: 0;
+}
+.lines small {
+  display: block;
+}
+.facts {
+  display: grid;
+  gap: 14px 40px;
+}
+.facts dt {
+  color: var(--quiet);
+}
+
+.checks {
+  display: grid;
+  gap: 11px;
+}
+.checks li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 12rem) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.checks svg {
+  margin-top: 2px;
+}
+.checks strong {
+  font-weight: 560;
+}
+@media (max-width: 640px) {
+  .checks li {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .checks li > :last-child {
+    grid-column: 2;
+    margin-top: -8px;
+  }
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs button,
+.tabs a {
+  flex: none;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--quiet);
+  font-weight: 540;
+  text-decoration: none;
+}
+.tabs button:hover,
+.tabs a:hover {
+  color: var(--ink);
+}
+.tabs [aria-selected='true'],
+.tabs [aria-current] {
+  background: var(--raised);
+  color: var(--ink);
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+}
+.field > span {
+  font-weight: 560;
+}
+.field > small {
+  color: var(--quiet);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Status light. It is off, on, or in trouble. */
+.lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lamp::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.lamp[data-on='true']::before {
+  background: var(--publish);
+}
+.lamp[data-on='trouble']::before {
+  background: var(--trouble);
+}
+
+dialog {
+  width: min(560px, 94vw);
+  max-height: 90dvh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-surface);
+  background: var(--surface);
+  color: inherit;
+}
+dialog::backdrop {
+  background: var(--shade);
+}
+.dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 0 24px 24px;
+}
+.dialog-body > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0 8px;
+  background: var(--surface);
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 60;
+  width: max-content;
+  max-width: min(560px, 92vw);
+  padding: 11px 18px;
+  border-radius: var(--r-control);
+  background: var(--key);
+  color: var(--on-key);
+  font-weight: 540;
+  opacity: 0;
+  translate: -50% 8px;
+  pointer-events: none;
+  transition:
+    opacity 0.16s,
+    translate 0.16s;
+}
+.toast[data-open='true'] {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* Charts */
+.chart {
+  position: relative;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart text {
+  fill: var(--quiet);
+  font: 440 13px var(--face);
+  font-stretch: var(--narrow);
+  font-variant-numeric: tabular-nums;
+}
+.chart text.strong {
+  fill: var(--ink);
+  font-weight: 620;
+}
+.chart .grid {
+  stroke: var(--line);
+}
+.chart .cursor {
+  stroke: var(--head);
+  stroke-width: 1.5;
+}
+.chart .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.chart .area {
+  fill: var(--ink);
+  opacity: 0.07;
+}
+.chart .dot {
+  fill: var(--head);
+}
+.chart .band {
+  fill: var(--trouble);
+  opacity: 0.3;
+}
+.readout {
+  position: absolute;
+  translate: -50% -135%;
+  padding: 3px 9px;
+  border-radius: var(--r-clip);
+  background: var(--key);
+  color: var(--on-key);
+  font-size: var(--t-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.spark {
+  flex: none;
+  overflow: visible;
+}
+.spark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.16rem;
+  font-weight: 680;
+  font-stretch: var(--wide);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.door {
+  display: grid;
+  gap: 18px;
+  align-content: center;
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: auto;
+  padding: 32px 24px;
+}

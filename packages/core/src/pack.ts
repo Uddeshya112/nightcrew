@@ -1,8 +1,7 @@
-import { CHECKS, type Package, type Scene, type Script, type Verdict } from './schemas.ts';
 import type { z } from 'zod';
-
-/** Average pace of a narrated story in Hindi or English. */
-export const WORDS_PER_MINUTE = 130;
+import type { Closest } from './memory.ts';
+import { CHECKS, type Package, type Scene, type Script, type Verdict } from './schemas.ts';
+import { WORDS_PER_MINUTE } from './timing.ts';
 
 export interface Check {
   name: string;
@@ -22,14 +21,21 @@ export interface VideoPack {
   verdict: string;
   minutes: number;
   prompt: string;
+  /** What identifies the story, for comparing later ones with it. */
+  story: string;
+  closest: Closest | null;
 }
 
 export const spokenMinutes = (scenes: Scene[]) =>
-  Math.round((scenes.reduce((n, s) => n + s.voice.split(/\s+/).filter(Boolean).length, 0) / WORDS_PER_MINUTE) * 10) / 10;
+  Math.round((scenes.reduce((n, s) => n + s.voice.split(/\s+/).filter(Boolean).length, 0) / WORDS_PER_MINUTE) * 10) /
+  10;
 
 export function scriptText(scenes: Scene[]): string {
   return scenes
-    .map((s, i) => `[Scene ${i + 1}]\n${s.voice}\n(Visual: ${s.visual || 'open'} | Sound: ${s.sound || 'none'})`)
+    .map(
+      (s, i) =>
+        `[Scene ${i + 1}${s.label ? `: ${s.label}` : ''}]\n${s.voice}\n(Visual: ${s.visual || 'open'} | Sound: ${s.sound || 'none'})`,
+    )
     .join('\n\n');
 }
 
@@ -50,12 +56,34 @@ export function fitTags(tags: string[]): string[] {
 }
 
 /** Checks that need no opinion, so they are never left to a model. */
-export function measuredChecks(titles: string[], scenes: Scene[], targetMinutes: number): Check[] {
+export function measuredChecks(
+  titles: string[],
+  scenes: Scene[],
+  targetMinutes: number,
+  near: Closest | null = null,
+): Check[] {
   const long = titles.filter((t) => t.length > 70).length;
   const got = spokenMinutes(scenes);
   return [
-    { name: 'Titles fit on a phone', ok: !long, note: long ? `${long} of ${titles.length} are over 70 characters and will be cut off` : 'All under 70 characters' },
-    { name: 'Script length', ok: got >= targetMinutes * 0.65 && got <= targetMinutes * 1.5, note: `About ${got} min spoken, aimed for ${targetMinutes}` },
+    {
+      name: 'Titles fit on a phone',
+      ok: !long,
+      note: long ? `${long} of ${titles.length} are over 70 characters and will be cut off` : 'All under 70 characters',
+    },
+    {
+      name: 'Script length',
+      ok: got >= targetMinutes * 0.65 && got <= targetMinutes * 1.5,
+      note: `About ${got} min spoken, aimed for ${targetMinutes}`,
+    },
+    ...(near
+      ? [
+          {
+            name: 'Unlike anything before',
+            ok: !near.tooClose,
+            note: `Closest is “${near.label}”, ${near.alike}% alike`,
+          },
+        ]
+      : []),
   ];
 }
 
@@ -69,7 +97,12 @@ export interface ChannelVoice {
 }
 
 /** The single prompt that hands the finished plan to Claude to produce the video. */
-export function productionPrompt(channel: ChannelVoice, kind: 'short' | 'long', script: Script, minutes: number): string {
+export function productionPrompt(
+  channel: ChannelVoice,
+  kind: 'short' | 'long',
+  script: Script,
+  minutes: number,
+): string {
   const characters = script.characters.map((c) => `- ${c.name}: ${c.look}`).join('\n') || '- No recurring characters';
   return `Make this video for my YouTube channel "${channel.title}".
 
@@ -102,8 +135,9 @@ export function buildPack(input: {
   script: Script;
   pack: Package;
   verdict: z.output<typeof Verdict>;
+  closest?: Closest | null;
 }): VideoPack {
-  const { script, pack, verdict } = input;
+  const { script, pack, verdict, closest = null } = input;
   const minutes = spokenMinutes(script.scenes);
   return {
     scenes: script.scenes,
@@ -115,11 +149,13 @@ export function buildPack(input: {
     thumbnails: pack.thumbnails,
     pinned: pack.pinned,
     checks: [
-      ...measuredChecks(pack.titles, script.scenes, input.targetMinutes),
+      ...measuredChecks(pack.titles, script.scenes, input.targetMinutes, closest),
       ...verdict.checks.map((c) => ({ name: CHECKS[c.name], ok: c.ok, note: c.note })),
     ],
     verdict: verdict.verdict,
     minutes,
     prompt: productionPrompt(input.channel, input.kind, script, minutes),
+    story: verdict.story,
+    closest,
   };
 }

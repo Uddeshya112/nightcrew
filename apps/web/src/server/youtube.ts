@@ -1,19 +1,26 @@
-import { type CurvePoint, type DayRow, isoSeconds, type VideoFacts } from '@nightcrew/core';
 import { createHash } from 'node:crypto';
+import { type CurvePoint, type DayRow, isoSeconds, type VideoFacts } from '@nightcrew/core';
 import { seal, token, unseal } from './crypto.ts';
 import { db } from './db.ts';
 import { env } from './env.ts';
 import { LimitReached, UserError } from './errors.ts';
 import { secret } from './settings.ts';
+import { findPublic, publicUploads } from './youtube-public.ts';
 
 /** Read-only scopes: nothing in this app can change a channel. */
-const SCOPES = ['https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/yt-analytics.readonly'];
+const SCOPES = [
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/yt-analytics.readonly',
+];
 
 function explain(status: number, body: string): UserError {
   let reason = '';
   let message = '';
   try {
-    const parsed = JSON.parse(body) as { error?: string | { message?: string; status?: string; errors?: { reason?: string }[] }; error_description?: string };
+    const parsed = JSON.parse(body) as {
+      error?: string | { message?: string; status?: string; errors?: { reason?: string }[] };
+      error_description?: string;
+    };
     if (typeof parsed.error === 'object') {
       reason = parsed.error.errors?.[0]?.reason ?? parsed.error.status ?? '';
       message = parsed.error.message ?? '';
@@ -28,9 +35,15 @@ function explain(status: number, body: string): UserError {
   switch (reason) {
     case 'quotaExceeded':
     case 'dailyLimitExceeded':
-      return new LimitReached('Today’s free YouTube quota is used up. It resets at midnight Pacific time (about 1 pm in India).', reason);
+      return new LimitReached(
+        'Today’s free YouTube quota is used up. It resets at midnight Pacific time (about 1 pm in India).',
+        reason,
+      );
     case 'invalid_grant':
-      return new LimitReached('YouTube access has expired. Reconnect the channel in Settings. If this happens every 7 days, set your Google app to “In production”.', reason);
+      return new LimitReached(
+        'YouTube access has expired. Reconnect the channel in Settings. If this happens every 7 days, set your Google app to “In production”.',
+        reason,
+      );
     case 'accessNotConfigured':
     case 'SERVICE_DISABLED':
       return new LimitReached('Enable both “YouTube Data API v3” and “YouTube Analytics API” in Google Cloud.', reason);
@@ -73,7 +86,8 @@ export const redirectUri = () => `${env().PUBLIC_URL}/api/youtube/callback`;
 /** Returns Google's consent address and a sealed note to keep in a cookie until the answer comes. */
 export async function beginConnect(): Promise<{ url: string; pending: string }> {
   const id = await secret('google_client_id');
-  if (!id || !(await secret('google_client_secret'))) throw new UserError('Save your Google client ID and secret first.');
+  if (!id || !(await secret('google_client_secret')))
+    throw new UserError('Save your Google client ID and secret first.');
   const state = token(24);
   const verifier = token(48);
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
@@ -91,12 +105,16 @@ export async function beginConnect(): Promise<{ url: string; pending: string }> 
   return { url: url.toString(), pending: seal(JSON.stringify({ state, verifier, at: Date.now() })) };
 }
 
-interface Tokens { access_token: string; expires_in: number; refresh_token?: string; scope?: string }
+interface Tokens {
+  access_token: string;
+  expires_in: number;
+  refresh_token?: string;
+  scope?: string;
+}
 interface ChannelResource {
   id: string;
   snippet: { title: string; thumbnails?: { default?: { url?: string } } };
   statistics: { subscriberCount?: string; viewCount?: string; videoCount?: string };
-  contentDetails: { relatedPlaylists: { uploads: string } };
 }
 
 export async function finishConnect(code: string, state: string, pending: string | undefined): Promise<string> {
@@ -106,7 +124,8 @@ export async function finishConnect(code: string, state: string, pending: string
   } catch {
     throw new UserError('This connection attempt has expired. Start again from Settings.');
   }
-  if (saved.state !== state || Date.now() - saved.at > 15 * 60_000) throw new UserError('This connection attempt has expired. Start again from Settings.');
+  if (saved.state !== state || Date.now() - saved.at > 15 * 60_000)
+    throw new UserError('This connection attempt has expired. Start again from Settings.');
   const t = await request<Tokens>(env().GOOGLE_TOKEN_URL, {
     method: 'POST',
     body: new URLSearchParams({
@@ -118,8 +137,12 @@ export async function finishConnect(code: string, state: string, pending: string
       code_verifier: saved.verifier,
     }),
   });
-  if (!t.refresh_token || !SCOPES.every((s) => t.scope?.includes(s))) throw new UserError('Both permissions are needed. Connect again and tick both boxes on Google’s page.');
-  const me = await request<{ items?: ChannelResource[] }>(`${env().YOUTUBE_API}/channels?part=snippet,statistics,contentDetails&mine=true`, { headers: { Authorization: `Bearer ${t.access_token}` } });
+  if (!t.refresh_token || !SCOPES.every((s) => t.scope?.includes(s)))
+    throw new UserError('Both permissions are needed. Connect again and tick both boxes on Google’s page.');
+  const me = await request<{ items?: ChannelResource[] }>(
+    `${env().YOUTUBE_API}/channels?part=snippet,statistics&mine=true`,
+    { headers: { Authorization: `Bearer ${t.access_token}` } },
+  );
   const ch = me.items?.[0];
   if (!ch) throw new UserError('That Google account has no YouTube channel.');
   await db()`insert into channels (id, title, thumb, refresh_token) values (${ch.id}, ${ch.snippet.title}, ${ch.snippet.thumbnails?.default?.url ?? null}, ${seal(t.refresh_token)})
@@ -128,11 +151,25 @@ export async function finishConnect(code: string, state: string, pending: string
   return ch.id;
 }
 
+/**
+ * How well a channel can be read. `owner` is the owner's sign-in, with private numbers such as retention.
+ * `key` is a plain API key, with everything public. `public` needs nothing and sees the newest uploads.
+ */
+export type Access = 'owner' | 'key' | 'public';
+export async function accessOf(channelId: string): Promise<Access> {
+  const [row] = await db()<
+    { signed_in: boolean }[]
+  >`select refresh_token is not null as signed_in from channels where id = ${channelId}`;
+  return row?.signed_in ? 'owner' : (await secret('google_api_key')) ? 'key' : 'public';
+}
+
 const access = new Map<string, { token: string; until: number }>();
 async function accessToken(channelId: string): Promise<string> {
   const have = access.get(channelId);
   if (have && have.until > Date.now()) return have.token;
-  const [row] = await db()<{ refresh_token: string | null }[]>`select refresh_token from channels where id = ${channelId}`;
+  const [row] = await db()<
+    { refresh_token: string | null }[]
+  >`select refresh_token from channels where id = ${channelId}`;
   if (!row?.refresh_token) throw new LimitReached('This channel is not connected. Connect it in Settings.');
   const t = await request<Tokens>(env().GOOGLE_TOKEN_URL, {
     method: 'POST',
@@ -150,17 +187,46 @@ async function accessToken(channelId: string): Promise<string> {
 // ---- YouTube Data API ---------------------------------------------------------
 
 async function data<T>(channelId: string, path: string, params: Record<string, string>): Promise<T> {
-  return request<T>(`${env().YOUTUBE_API}/${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${await accessToken(channelId)}` } });
+  if ((await accessOf(channelId)) === 'owner')
+    return request<T>(`${env().YOUTUBE_API}/${path}?${new URLSearchParams(params)}`, {
+      headers: { Authorization: `Bearer ${await accessToken(channelId)}` },
+    });
+  const key = await secret('google_api_key');
+  if (!key) throw new UserError('This needs a Google API key. Add one in Settings.', 'needs-key');
+  return request<T>(`${env().YOUTUBE_API}/${path}?${new URLSearchParams({ ...params, key })}`);
 }
 
-export async function channelById(as: string, id: string): Promise<ChannelResource | undefined> {
-  return (await data<{ items?: ChannelResource[] }>(as, 'channels', { part: 'snippet,statistics,contentDetails', id })).items?.[0];
+export interface ChannelSummary {
+  id: string;
+  title: string;
+  thumb: string | null;
+  subs: number | null;
+  views: number | null;
+  videos: number | null;
+}
+export async function channelById(as: string, id: string): Promise<ChannelSummary | undefined> {
+  if ((await accessOf(as)) === 'public') return { ...(await findPublic(id)), subs: null, views: null, videos: null };
+  const c = (await data<{ items?: ChannelResource[] }>(as, 'channels', { part: 'snippet,statistics', id })).items?.[0];
+  return (
+    c && {
+      id: c.id,
+      title: c.snippet.title,
+      thumb: c.snippet.thumbnails?.default?.url ?? null,
+      subs: Number(c.statistics.subscriberCount ?? 0),
+      views: Number(c.statistics.viewCount ?? 0),
+      videos: Number(c.statistics.videoCount ?? 0),
+    }
+  );
 }
 
 export async function findChannel(as: string, input: string): Promise<{ id: string; title: string; subs: number }> {
+  if ((await accessOf(as)) === 'public') return { ...(await findPublic(input)), subs: 0 };
   const id = /(UC[\w-]{22})/.exec(input)?.[1];
   const handle = /@([^/?\s]+)/.exec(input)?.[1] ?? input.replace(/\/+$/, '').split('/').at(-1) ?? '';
-  const r = await data<{ items?: ChannelResource[] }>(as, 'channels', { part: 'snippet,statistics', ...(id ? { id } : { forHandle: `@${decodeURIComponent(handle)}` }) });
+  const r = await data<{ items?: ChannelResource[] }>(as, 'channels', {
+    part: 'snippet,statistics',
+    ...(id ? { id } : { forHandle: `@${decodeURIComponent(handle)}` }),
+  });
   const c = r.items?.[0];
   if (!c) throw new UserError(`No channel called “${input}”. Use its @handle or full link.`);
   return { id: c.id, title: c.snippet.title, subs: Number(c.statistics.subscriberCount ?? 0) };
@@ -168,7 +234,13 @@ export async function findChannel(as: string, input: string): Promise<{ id: stri
 
 interface VideoResource {
   id: string;
-  snippet: { title: string; publishedAt: string; channelId: string; channelTitle: string; liveBroadcastContent?: string };
+  snippet: {
+    title: string;
+    publishedAt: string;
+    channelId: string;
+    channelTitle: string;
+    liveBroadcastContent?: string;
+  };
   contentDetails: { duration?: string };
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
   status?: { privacyStatus?: string };
@@ -176,7 +248,11 @@ interface VideoResource {
 export async function videoDetails(as: string, ids: string[]): Promise<VideoFacts[]> {
   const out: VideoFacts[] = [];
   for (let i = 0; i < ids.length; i += 50) {
-    const r = await data<{ items?: VideoResource[] }>(as, 'videos', { part: 'snippet,contentDetails,statistics,status', id: ids.slice(i, i + 50).join(','), maxResults: '50' });
+    const r = await data<{ items?: VideoResource[] }>(as, 'videos', {
+      part: 'snippet,contentDetails,statistics,status',
+      id: ids.slice(i, i + 50).join(','),
+      maxResults: '50',
+    });
     for (const v of r.items ?? []) {
       out.push({
         id: v.id,
@@ -196,39 +272,103 @@ export async function videoDetails(as: string, ids: string[]): Promise<VideoFact
   return out;
 }
 
-export async function uploads(as: string, playlistId: string, max: number): Promise<VideoFacts[]> {
+export async function uploads(as: string, channelId: string, max: number): Promise<VideoFacts[]> {
+  if ((await accessOf(as)) === 'public') return publicUploads(channelId);
+  // Every channel's uploads are a playlist named after it.
+  const playlistId = `UU${channelId.slice(2)}`;
+  const [ids, shorts] = await Promise.all([
+    playlistIds(as, playlistId, max),
+    playlistIds(as, `UUSH${channelId.slice(2)}`, 50),
+  ]);
+  const isShort = new Set(shorts);
+  // The list of Shorts settles what is one. Beyond its end, the length has to do.
+  return (await videoDetails(as, ids)).map((v) => ({
+    ...v,
+    short: isShort.has(v.id) || (shorts.length < 50 ? false : undefined),
+  }));
+}
+async function playlistIds(as: string, playlistId: string, max: number): Promise<string[]> {
   const ids: string[] = [];
   let pageToken = '';
   do {
     let r: { items?: { contentDetails: { videoId: string } }[]; nextPageToken?: string };
     try {
-      r = await data(as, 'playlistItems', { part: 'contentDetails', playlistId, maxResults: String(Math.min(50, max - ids.length)), ...(pageToken && { pageToken }) });
+      r = await data(as, 'playlistItems', {
+        part: 'contentDetails',
+        playlistId,
+        maxResults: String(Math.min(50, max - ids.length)),
+        ...(pageToken && { pageToken }),
+      });
     } catch (e) {
-      if (e instanceof UserError && e.code === 'playlistNotFound') return []; // a channel with no uploads
+      if (e instanceof UserError && e.code === 'playlistNotFound') return []; // a channel with no uploads of this kind
       throw e;
     }
     ids.push(...(r.items ?? []).map((x) => x.contentDetails.videoId));
     pageToken = r.nextPageToken ?? '';
   } while (pageToken && ids.length < max);
-  return videoDetails(as, ids);
+  return ids;
 }
 
-export async function searchVideos(as: string, q: string, since: Date, region: string, language: string): Promise<string[]> {
+export async function searchVideos(
+  as: string,
+  q: string,
+  since: Date,
+  region: string,
+  language: string,
+): Promise<string[]> {
   const r = await data<{ items?: { id: { videoId?: string } }[] }>(as, 'search', {
-    part: 'id', q, type: 'video', order: 'viewCount', maxResults: '25', regionCode: region, relevanceLanguage: language, publishedAfter: since.toISOString().replace(/\.\d+Z$/, 'Z'),
+    part: 'id',
+    q,
+    type: 'video',
+    order: 'viewCount',
+    maxResults: '25',
+    regionCode: region,
+    relevanceLanguage: language,
+    publishedAfter: since.toISOString().replace(/\.\d+Z$/, 'Z'),
   });
   return (r.items ?? []).flatMap((x) => x.id.videoId ?? []);
 }
 
-export interface CommentFacts { id: string; author: string; text: string; likes: number; at: string }
+export interface CommentFacts {
+  id: string;
+  author: string;
+  text: string;
+  likes: number;
+  at: string;
+}
 /** Comments need a plain API key: the read-only sign-in is not allowed to list them. */
 export async function videoComments(ownChannel: string, videoId: string, key: string): Promise<CommentFacts[]> {
-  interface Thread { id: string; snippet: { topLevelComment: { snippet: { authorDisplayName?: string; textDisplay?: string; likeCount?: number; publishedAt: string; authorChannelId?: { value?: string } } } } }
+  interface Thread {
+    id: string;
+    snippet: {
+      topLevelComment: {
+        snippet: {
+          authorDisplayName?: string;
+          textDisplay?: string;
+          likeCount?: number;
+          publishedAt: string;
+          authorChannelId?: { value?: string };
+        };
+      };
+    };
+  }
   try {
-    const r = await request<{ items?: Thread[] }>(`${env().YOUTUBE_API}/commentThreads?${new URLSearchParams({ part: 'snippet', videoId, order: 'relevance', maxResults: '20', textFormat: 'plainText', key })}`);
+    const r = await request<{ items?: Thread[] }>(
+      `${env().YOUTUBE_API}/commentThreads?${new URLSearchParams({ part: 'snippet', videoId, order: 'relevance', maxResults: '20', textFormat: 'plainText', key })}`,
+    );
     return (r.items ?? []).flatMap((t) => {
       const s = t.snippet.topLevelComment.snippet;
-      return s.authorChannelId?.value === ownChannel ? [] : [{ id: t.id, author: s.authorDisplayName ?? '', text: (s.textDisplay ?? '').slice(0, 600), likes: s.likeCount ?? 0, at: s.publishedAt }];
+      return s.authorChannelId?.value === ownChannel
+        ? []
+        : [
+            {
+              id: t.id,
+              author: s.authorDisplayName ?? '',
+              text: (s.textDisplay ?? '').slice(0, 600),
+              likes: s.likeCount ?? 0,
+              at: s.publishedAt,
+            },
+          ];
     });
   } catch (e) {
     if (e instanceof UserError && ['commentsDisabled', 'videoNotFound'].includes(e.code)) return [];
@@ -240,32 +380,89 @@ export async function videoComments(ownChannel: string, videoId: string, key: st
 
 type Row = Record<string, string | number>;
 async function report(channelId: string, params: Record<string, string>): Promise<Row[]> {
-  const r = await request<{ columnHeaders?: { name: string }[]; rows?: (string | number)[][] }>(`${env().ANALYTICS_API}?${new URLSearchParams({ ids: 'channel==MINE', ...params })}`, {
-    headers: { Authorization: `Bearer ${await accessToken(channelId)}` },
-  });
+  const r = await request<{ columnHeaders?: { name: string }[]; rows?: (string | number)[][] }>(
+    `${env().ANALYTICS_API}?${new URLSearchParams({ ids: 'channel==MINE', ...params })}`,
+    {
+      headers: { Authorization: `Bearer ${await accessToken(channelId)}` },
+    },
+  );
   const names = (r.columnHeaders ?? []).map((h) => h.name);
   return (r.rows ?? []).map((row) => Object.fromEntries(row.map((v, i) => [names[i] ?? String(i), v])));
 }
 
-const forVideos = (ids: string[], end: string) => ({ startDate: '2005-02-14', endDate: end, dimensions: 'video', filters: `video==${ids.join(',')}`, sort: '-views', maxResults: '200' });
+const forVideos = (ids: string[], end: string) => ({
+  startDate: '2005-02-14',
+  endDate: end,
+  dimensions: 'video',
+  filters: `video==${ids.join(',')}`,
+  sort: '-views',
+  maxResults: '200',
+});
 
 export async function videoTotals(channelId: string, ids: string[], end: string) {
-  const rows = await report(channelId, { ...forVideos(ids, end), metrics: 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,shares' });
-  return new Map(rows.map((r) => [String(r.video), { minutes: Number(r.estimatedMinutesWatched), avgSeconds: Number(r.averageViewDuration), avgPercent: Number(r.averageViewPercentage), subs: Number(r.subscribersGained), shares: Number(r.shares) }]));
+  const rows = await report(channelId, {
+    ...forVideos(ids, end),
+    metrics: 'views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,shares',
+  });
+  return new Map(
+    rows.map((r) => [
+      String(r.video),
+      {
+        minutes: Number(r.estimatedMinutesWatched),
+        avgSeconds: Number(r.averageViewDuration),
+        avgPercent: Number(r.averageViewPercentage),
+        subs: Number(r.subscribersGained),
+        shares: Number(r.shares),
+      },
+    ]),
+  );
 }
 export async function clickRates(channelId: string, ids: string[], end: string) {
-  const rows = await report(channelId, { ...forVideos(ids, end), metrics: 'views,videoThumbnailImpressions,videoThumbnailImpressionsClickRate' });
-  return rows.map((r) => ({ id: String(r.video), impressions: Number(r.videoThumbnailImpressions), rate: r.videoThumbnailImpressionsClickRate == null ? null : Number(r.videoThumbnailImpressionsClickRate) }));
+  const rows = await report(channelId, {
+    ...forVideos(ids, end),
+    metrics: 'views,videoThumbnailImpressions,videoThumbnailImpressionsClickRate',
+  });
+  return rows.map((r) => ({
+    id: String(r.video),
+    impressions: Number(r.videoThumbnailImpressions),
+    rate: r.videoThumbnailImpressionsClickRate == null ? null : Number(r.videoThumbnailImpressionsClickRate),
+  }));
 }
 export async function dailyTotals(channelId: string, start: string, end: string): Promise<DayRow[]> {
-  const rows = await report(channelId, { startDate: start, endDate: end, dimensions: 'day', metrics: 'views,estimatedMinutesWatched,subscribersGained,subscribersLost', sort: 'day' });
-  return rows.map((r) => ({ day: String(r.day), views: Number(r.views), minutes: Number(r.estimatedMinutesWatched), subsGained: Number(r.subscribersGained), subsLost: Number(r.subscribersLost) }));
+  const rows = await report(channelId, {
+    startDate: start,
+    endDate: end,
+    dimensions: 'day',
+    metrics: 'views,estimatedMinutesWatched,subscribersGained,subscribersLost',
+    sort: 'day',
+  });
+  return rows.map((r) => ({
+    day: String(r.day),
+    views: Number(r.views),
+    minutes: Number(r.estimatedMinutesWatched),
+    subsGained: Number(r.subscribersGained),
+    subsLost: Number(r.subscribersLost),
+  }));
 }
 export async function trafficSources(channelId: string, start: string, end: string) {
-  const rows = await report(channelId, { startDate: start, endDate: end, dimensions: 'insightTrafficSourceType', metrics: 'views,estimatedMinutesWatched', sort: '-views' });
+  const rows = await report(channelId, {
+    startDate: start,
+    endDate: end,
+    dimensions: 'insightTrafficSourceType',
+    metrics: 'views,estimatedMinutesWatched',
+    sort: '-views',
+  });
   return rows.map((r) => ({ source: String(r.insightTrafficSourceType), views: Number(r.views) }));
 }
 export async function retention(channelId: string, videoId: string, end: string): Promise<CurvePoint[]> {
-  const rows = await report(channelId, { startDate: '2008-07-01', endDate: end, dimensions: 'elapsedVideoTimeRatio', metrics: 'audienceWatchRatio,relativeRetentionPerformance', filters: `video==${videoId}` });
-  return rows.map((r): CurvePoint => [Number(r.elapsedVideoTimeRatio), Number(r.audienceWatchRatio)]).sort((a, b) => a[0] - b[0]);
+  const rows = await report(channelId, {
+    startDate: '2008-07-01',
+    endDate: end,
+    dimensions: 'elapsedVideoTimeRatio',
+    metrics: 'audienceWatchRatio,relativeRetentionPerformance',
+    filters: `video==${videoId}`,
+  });
+  return rows
+    .map((r): CurvePoint => [Number(r.elapsedVideoTimeRatio), Number(r.audienceWatchRatio)])
+    .sort((a, b) => a[0] - b[0]);
 }

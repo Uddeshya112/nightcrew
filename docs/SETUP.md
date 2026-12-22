@@ -14,13 +14,17 @@ Create a Blueprint from this repository (`render.yaml`) and enter `DATABASE_URL`
 
 Open `https://<your-app>.onrender.com/open#<OWNER_KEY>` once on each device. `OWNER_KEY` is on the service's Environment page.
 
-## 3. The hourly schedule
+## 3. The bell
 
 Run `db/schedule.sql` in Supabase with your address and `CRON_SECRET`.
 
-## 4. Google and Gemini
+Optional: copy the Deploy Hook from the service's Settings page in Render into a GitHub Actions secret named `RENDER_DEPLOY_HOOK`. Then every green build on `main` goes live, and a server that got stuck while waking is deployed again before the morning shift.
 
-The desk's Settings page walks through both. You need a Google OAuth client of type *Web application* with the redirect address shown there, and a free Gemini API key.
+Run `npm run migrate` before deploying a version with a new file in `db/migrations`.
+
+## 4. Your channel, Gemini and Google
+
+Open the desk and enter your channel's `@handle`. Then add a free Gemini key in Settings. Google is optional: Settings explains the API key and the read-only sign-in, which needs an OAuth client of type _Web application_.
 
 Publish the OAuth app ("In production"). Google expires access after seven days while an app is in "Testing".
 

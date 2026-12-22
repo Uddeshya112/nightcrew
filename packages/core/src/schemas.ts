@@ -10,17 +10,26 @@ const list = <T extends z.ZodType>(item: T, max = 200) =>
   z.preprocess(
     (v) => (Array.isArray(v) ? v : []),
     z.array(z.unknown()).transform((xs) =>
-      xs.flatMap((x) => {
-        const r = item.safeParse(x);
-        return r.success ? [r.data as z.output<T>] : [];
-      }).slice(0, max),
+      xs
+        .flatMap((x) => {
+          const r = item.safeParse(x);
+          return r.success ? [r.data as z.output<T>] : [];
+        })
+        .slice(0, max),
     ),
   );
 
 export const DropNotes = z.object({
   drops: list(z.object({ at: number, scene: text, why: needed, fix: text })),
 });
-export const StudyNotes = z.object({ hook: needed, structure: text, style: text, why: text, demand: text, avoid: text });
+export const StudyNotes = z.object({
+  hook: needed,
+  structure: text,
+  style: text,
+  why: text,
+  demand: text,
+  avoid: text,
+});
 export type StudyNotes = z.output<typeof StudyNotes>;
 
 export const Idea = z.object({
@@ -32,6 +41,8 @@ export const Idea = z.object({
   from: list(z.string()),
   minutes: number.catch(0),
   score: number.catch(0),
+  forecast: z.object({ low: number, high: number }).nullable().catch(null).default(null),
+  used: list(z.string(), 20),
 });
 export type Idea = z.output<typeof Idea>;
 export const Report = z.object({
@@ -44,13 +55,14 @@ export const Report = z.object({
 });
 export type Report = z.output<typeof Report>;
 
-export const Scene = z.object({ voice: needed, visual: text, sound: text });
+export const Scene = z.object({ label: text, voice: needed, visual: text, sound: text });
 export type Scene = z.output<typeof Scene>;
 export const Script = z.object({
   title: text,
   scenes: list(Scene).refine((s) => s.length > 0, 'no scenes'),
   characters: list(z.object({ name: needed, look: text }), 20),
   twist: text,
+  used: list(z.string(), 20),
 });
 export type Script = z.output<typeof Script>;
 
@@ -75,19 +87,50 @@ export const CHECKS = {
 export const Verdict = z.object({
   checks: list(z.object({ name: z.enum(Object.keys(CHECKS) as [keyof typeof CHECKS]), ok: z.boolean(), note: text })),
   verdict: text,
+  /** One sentence that identifies the story, kept so a later one can be compared with it. */
+  story: text,
 });
 
 export const ClipPicks = z.object({
-  clips: list(z.object({ start: number, end: number, hook: text, title: needed, description: text, tags: list(z.string(), 20), why: text })),
+  clips: list(
+    z.object({
+      start: number,
+      end: number,
+      hook: text,
+      title: needed,
+      description: text,
+      tags: list(z.string(), 20),
+      why: text,
+    }),
+  ),
 });
 export type ClipPick = z.output<typeof ClipPicks>['clips'][number];
 
 export const Replies = z.object({ replies: list(z.object({ n: number, reply: text })) });
-export const Answer = z.object({ answer: needed });
+/** An answer from the crew, what it rests on, and at most one thing the owner can do about it with a tap. */
+export const Answer = z.object({
+  answer: needed,
+  sources: list(z.string(), 8),
+  offer: z
+    .object({
+      do: z.enum(['add_idea', 'remember']),
+      text: needed,
+      title: text,
+      kind: z.enum(['long', 'short']).catch('long'),
+    })
+    .nullable()
+    .catch(null)
+    .default(null),
+});
+export type Answer = z.output<typeof Answer>;
+export const Suggestions = z.object({ channels: list(z.object({ handle: needed, why: text }), 15) });
 
 /** Reads a model reply as the given shape. */
 export function readReply<T extends z.ZodType>(schema: T, reply: string): z.output<T> {
   const r = schema.safeParse(extractJson(reply));
-  if (!r.success) throw new UnreadableReply(`The AI reply was missing something (${r.error.issues[0]?.path.join('.') || 'shape'}). Try again.`);
+  if (!r.success)
+    throw new UnreadableReply(
+      `The AI reply was missing something (${r.error.issues[0]?.path.join('.') || 'shape'}). Try again.`,
+    );
   return r.data;
 }
