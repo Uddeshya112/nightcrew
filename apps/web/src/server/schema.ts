@@ -16,7 +16,9 @@ export async function schemaState(): Promise<'ready' | 'behind' | 'unknown'> {
     >`select exists (select 1 from migrations where name = ${NEWEST_MIGRATION}) as found`;
     ready = row?.found ?? false;
     return ready ? 'ready' : 'behind';
-  } catch {
+  } catch (e) {
+    // Jobs wait while this goes on, so it must not go on silently. A missing grant looks just like a sleeping database.
+    console.error('cannot read the schema version:', e instanceof Error ? e.message : e);
     return 'unknown';
   }
 }
