@@ -7,7 +7,8 @@ const csp = [
   // Next.js inlines small bootstrapping scripts.
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
   "font-src 'self'",
-  "connect-src 'self'",
+  // The Studio talks to Gemini straight from the browser with the visitor's own key.
+  "connect-src 'self' https://generativelanguage.googleapis.com",
   "media-src 'self'",
   "frame-ancestors 'none'",
   "form-action 'self' https://accounts.google.com",

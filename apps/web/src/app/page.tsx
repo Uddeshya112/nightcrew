@@ -1,14 +1,17 @@
 import { clock, count, CREW, CREW_IDS } from '@nightcrew/core';
+import { AGENTS, type DeptId, DEPTS } from '@nightcrew/core/studio';
 import Link from 'next/link';
 import { demoWorkspace } from '@/demo/workspace.ts';
+import { BrainMap } from '@/ui/brain-map.tsx';
 import { CrewMember, Logo } from '@/ui/crew-art.tsx';
 import { Beams } from '@/ui/landing/beams.tsx';
 import { Tour } from '@/ui/landing/tour.tsx';
 import { TryDecision } from '@/ui/landing/try-it.tsx';
 import { RetentionChart } from '@/ui/retention-chart.tsx';
-import { ThemeToggle } from '@/ui/theme-toggle.tsx';
+import { NightScene } from '@/ui/landing/night-scene.tsx';
 
 const REPO = 'https://github.com/Uddeshya112/nightcrew';
+const agentMap = (Object.keys(DEPTS) as DeptId[]).map((d) => ({ id: d, label: DEPTS[d], tone: 'plain' as const, nodes: AGENTS.filter((a) => a.dept === d).flatMap((a) => a.rules.map((r, i) => ({ id: `${a.id}${i}`, text: `${a.name}: ${r}` }))) }));
 export const dynamic = 'force-dynamic';
 
 export default function Home() {
@@ -16,16 +19,22 @@ export default function Home() {
   const video = ws.videos[0]!;
   const pack = ws.items.find((i) => i.pack)!;
   return (
-    <div className="landing">
+    <div className="landing" data-theme="night">
       <header className="bar">
         <Logo />
-        <nav aria-label="Main"><a href="#tour">The desk</a><a href="#shift">A night’s work</a><a href="#pc">How it runs</a><a href="#limits">Limits</a><ThemeToggle /><Link className="button" href="/desk">Open desk</Link></nav>
+        <nav aria-label="Main"><a href="#tour">The desk</a><a href="#shift">A night’s work</a><a href="#studio">Studio</a><a href="#limits">Limits</a><Link className="button" href="/desk">Open desk</Link></nav>
       </header>
-      <section className="hero">
-        <h1>Go to sleep. <span>Your channel stays up.</span></h1>
-        <p>Nightcrew reads your YouTube analytics, studies what is working in your niche and has your next script ready by morning. Nothing moves without your yes.</p>
-        <div className="row"><Link className="button primary" href="/demo">Explore the demo</Link><a className="button" href={REPO}>Read the code</a></div>
-      </section>
+      <NightScene>
+        <section className="hero">
+          <h1>Go to sleep. <span>Your channel stays up.</span></h1>
+          <p>Nightcrew reads your YouTube analytics, studies what is working in your niche and has your next script ready by morning. Nothing moves without your yes.</p>
+          <div className="row"><Link className="button primary" href="/demo">Explore the demo</Link><a className="button" href="/studio">Open the free Studio</a></div>
+        </section>
+        <section className="cliff">
+          <h2>See the second they leave</h2>
+          <p>This ridge is a retention curve. Most of it falls gently. Nightcrew looks for the cliff, watches that moment and tells you what was on screen.</p>
+        </section>
+      </NightScene>
       <section className="building" aria-label="The crew">
         <div className="roof" aria-hidden="true"><i /><i /><i /></div>
         <ul>{CREW_IDS.map((id, i) => (
@@ -63,6 +72,13 @@ export default function Home() {
           <div><h3>Marshal says what is wrong with it</h3><p>A separate check reads the script cold. Lengths and tag limits are measured in code. Hook, pace, originality and YouTube’s rules get an honest verdict before you spend days making it.</p></div>
           <figure className="panel"><figcaption>“{pack.title}”</figcaption><ul className="checks">{pack.pack!.checks.slice(2, 8).map((c) => <li key={c.name} data-ok={c.ok}><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label={c.ok ? 'Passed' : 'Flagged'}><path d={c.ok ? 'M2.500 8.500l3.500 3.500 7.500-8' : 'M8 2.500v7M8 12.500v1'} fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" /></svg><strong>{c.name}</strong><span className="dim">{c.note}</span></li>)}</ul></figure>
         </article>
+      </section>
+
+      <section className="studio-teaser" id="studio">
+        <h2>53 agents, one brief, no bill</h2>
+        <p className="lead">The Studio turns a topic into a script, a 360p storyboard you can play, titles, thumbnails and an export bundle. Use your own free Gemini key, or none at all.</p>
+        <BrainMap clusters={agentMap} centre="Studio" label="The 53 agents of the Studio in six departments, one point for each rule" />
+        <div className="row"><a className="button primary" href="/studio">Open the Studio</a><p className="dim">No account. Your scripts and screenshots stay in your browser.</p></div>
       </section>
 
       <section className="runs" id="pc">

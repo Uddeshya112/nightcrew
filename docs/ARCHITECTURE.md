@@ -24,6 +24,15 @@ e2e              Stand-in services and the full journey test
 
 **The demo runs the real code.** `/demo` renders the same components. Its drops, comparisons and checks are computed by `packages/core` from invented numbers.
 
+## The Studio
+
+`/studio` is static pages plus code that runs in the visitor's browser. Its only server call is `GET /api/channel`, because browsers may not read YouTube's public feed themselves. That accepts YouTube channel addresses only, asks no other host, keeps results in memory for ten minutes and allows 20 lookups a minute.
+
+- Prompts, timing, checks and exports are pure functions in `packages/core/src/studio`, so they are unit tested.
+- Reading time comes from the number of words. A model's own estimate of seconds is ignored.
+- Text from search results goes into the prompt marked as reference material.
+- Anyone can use the Studio, since it costs the server almost nothing. The desk stays private.
+
 ## Security
 
 - One owner. A private link sets a signed, HTTP-only cookie. The key travels after `#`, so it does not reach server logs. Changing `OWNER_KEY` signs every device out.

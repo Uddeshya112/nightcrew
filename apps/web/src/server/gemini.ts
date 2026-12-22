@@ -1,4 +1,4 @@
-import { readReply, SYSTEM } from '@nightcrew/core';
+import { type ModelInfo, newestFlash, readReply, SYSTEM } from '@nightcrew/core';
 import type { z } from 'zod';
 import { env } from './env.ts';
 import { LimitReached, UserError } from './errors.ts';
@@ -48,13 +48,10 @@ let model: string | undefined;
 /** The newest stable Flash model this key can use, so the app keeps working as models are retired. */
 export async function currentModel(fresh = false): Promise<string> {
   if (model && !fresh) return model;
-  const { models = [] } = await call<{ models?: { name: string; supportedGenerationMethods?: string[] }[] }>('models?pageSize=1000');
-  const flash = models.flatMap((m) => {
-    const v = /^models\/(gemini-(\d+)(?:\.(\d+))?-flash)$/.exec(m.name);
-    return v && m.supportedGenerationMethods?.includes('generateContent') ? [{ name: v[1]!, major: Number(v[2]), minor: Number(v[3] ?? 0) }] : [];
-  }).sort((a, b) => b.major - a.major || b.minor - a.minor);
-  if (!flash[0]) throw new LimitReached('This Gemini key has no Flash model available.');
-  return (model = flash[0].name);
+  const { models = [] } = await call<{ models?: ModelInfo[] }>('models?pageSize=1000');
+  const name = newestFlash(models);
+  if (!name) throw new LimitReached('This Gemini key has no Flash model available.');
+  return (model = name);
 }
 
 export async function gemini(prompt: string, videoUrl?: string): Promise<string> {

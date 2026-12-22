@@ -3,6 +3,7 @@ export * from './captions.ts';
 export * from './clips.ts';
 export * from './crew.ts';
 export * from './format.ts';
+export * from './models.ts';
 export * from './pack.ts';
 export * from './parse.ts';
 export * from './prompts.ts';

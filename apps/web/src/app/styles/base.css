@@ -1,5 +1,5 @@
-:root {
-  --sky: #10162b; --panel: #18203c; --raise: #222c50; --edge: #35416e; --block: #2b3666; --pane: #121936;
+:root, [data-theme='night'] {
+  --sky: #05060b; --panel: #0f1220; --raise: #1a1f33; --edge: #2a3150; --block: #232c55; --pane: #0b0f1f;
   --text: #f0f2fa; --dim: #a9b3d3; --lamp: #ffd27a; --lamp-ink: #2b1f05; --good: #7fd8a8; --bad: #ff9b85; --band: #ff9b85;
   --scout: #4fc3b0; --ledger: #8aa9ff; --penn: #ff8f70; --marshal: #b79bff; --splice: #f27fb2; --echo: #b5d95b;
   --display: 'Bricolage Grotesque Variable', Mukta, sans-serif; --body: 'Hanken Grotesk Variable', Mukta, sans-serif;

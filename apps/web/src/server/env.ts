@@ -11,6 +11,7 @@ const Env = z.object({
   YOUTUBE_API: z.url().default('https://www.googleapis.com/youtube/v3'),
   ANALYTICS_API: z.url().default('https://youtubeanalytics.googleapis.com/v2/reports'),
   GOOGLE_TOKEN_URL: z.url().default('https://oauth2.googleapis.com/token'),
+  YOUTUBE_WEB: z.url().default('https://www.youtube.com'),
   GEMINI_API: z.url().default('https://generativelanguage.googleapis.com/v1beta'),
 });
 

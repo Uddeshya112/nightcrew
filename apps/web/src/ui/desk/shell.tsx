@@ -45,6 +45,7 @@ function Frame({ page, children }: { page: Page; children: React.ReactNode }) {
           ))}
         </nav>
         <div className="aside-foot">
+          <a className="pc" href="/studio"><span>Studio<small>53 agents, runs in your browser</small></span></a>
           {ws.channels.length > 1 && (
             <select aria-label="Channel" value={ws.channel?.id} onChange={(e) => { const id = e.target.value; void run(() => actions.switchChannel(id)); }}>
               {ws.channels.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}

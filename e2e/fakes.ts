@@ -59,6 +59,9 @@ if (process.argv[1]?.endsWith('fakes.ts')) {
     for await (const chunk of req) body += chunk;
     const send = (value: unknown, status = 200) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
     const refuse = (status: number, reason: string) => send({ error: { code: status, message: `${reason} message`, errors: [{ reason }] } }, status);
+    if (url.pathname === '/web/%40kaali') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(`<script>{"externalId":"${ME}"}</script>`);
+    if (url.pathname === '/web/feeds/videos.xml') return res.writeHead(200, { 'Content-Type': 'text/xml' }).end(`<feed><title>Kaali &amp; Test</title>${[5000, 900, 1000, 1100, 1000].map((v, i) => `<entry><title>Public ${i}</title><published>${ago(i * 5 + 1)}</published><media:statistics views="${v}"/></entry>`).join('')}</feed>`);
+    if (url.pathname.startsWith('/web/')) return res.writeHead(404).end();
     if (url.pathname === '/mode') return send({ mode: (mode = body) });
     if (url.pathname === '/token') {
       const f = new URLSearchParams(body);

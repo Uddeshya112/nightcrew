@@ -10,6 +10,7 @@ export const TEST_ENV = {
   YOUTUBE_API: 'http://127.0.0.1:9911/yt',
   ANALYTICS_API: 'http://127.0.0.1:9911/analytics',
   GOOGLE_TOKEN_URL: 'http://127.0.0.1:9911/token',
+  YOUTUBE_WEB: 'http://127.0.0.1:9911/web',
   GEMINI_API: 'http://127.0.0.1:9911/gemini',
 };
 
