@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: nightcrew
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_SECRET
+        generateValue: true
+      - key: OWNER_KEY
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
