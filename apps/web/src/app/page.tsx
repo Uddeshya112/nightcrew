@@ -2,6 +2,9 @@ import { clock, count, CREW, CREW_IDS } from '@nightcrew/core';
 import Link from 'next/link';
 import { demoWorkspace } from '@/demo/workspace.ts';
 import { CrewMember, Logo } from '@/ui/crew-art.tsx';
+import { Beams } from '@/ui/landing/beams.tsx';
+import { Tour } from '@/ui/landing/tour.tsx';
+import { TryDecision } from '@/ui/landing/try-it.tsx';
 import { RetentionChart } from '@/ui/retention-chart.tsx';
 import { ThemeToggle } from '@/ui/theme-toggle.tsx';
 
@@ -16,7 +19,7 @@ export default function Home() {
     <div className="landing">
       <header className="bar">
         <Logo />
-        <nav aria-label="Main"><a href="#shift">A night’s work</a><a href="#pc">How it runs</a><a href="#limits">Limits</a><ThemeToggle /><Link className="button" href="/desk">Open desk</Link></nav>
+        <nav aria-label="Main"><a href="#tour">The desk</a><a href="#shift">A night’s work</a><a href="#pc">How it runs</a><a href="#limits">Limits</a><ThemeToggle /><Link className="button" href="/desk">Open desk</Link></nav>
       </header>
       <section className="hero">
         <h1>Go to sleep. <span>Your channel stays up.</span></h1>
@@ -34,6 +37,11 @@ export default function Home() {
         <div className="street" aria-hidden="true" />
       </section>
 
+      <section className="look" id="tour">
+        <h2>One desk for all of it</h2>
+        <Tour />
+      </section>
+
       <section className="work" id="shift">
         <h2>One night’s work</h2>
         <p className="lead">This is the order things happen in, shown with the demo channel’s sample data.</p>
@@ -49,7 +57,7 @@ export default function Home() {
         </article>
         <article>
           <div><h3>You decide, Penn writes</h3><p>Each idea shows the evidence it came from. Approve it and Penn writes the script, scenes, titles, thumbnail prompts, description and tags. Reject it with a reason and the crew remembers.</p></div>
-          <figure className="panel"><figcaption>Needs you</figcaption><h4>{ws.items[0]!.title}</h4><p>{ws.items[0]!.idea.story}</p><p className="evidence"><b>8.8x</b> “{ws.finds[0]!.title}”</p><div className="row fake" aria-hidden="true"><span className="button primary">Approve</span><span className="button">Reject</span></div></figure>
+          <TryDecision title={ws.items[0]!.title} story={ws.items[0]!.idea.story!} evidence={ws.items[0]!.idea.evidence![0]!} />
         </article>
         <article>
           <div><h3>Marshal says what is wrong with it</h3><p>A separate check reads the script cold. Lengths and tag limits are measured in code. Hook, pace, originality and YouTube’s rules get an honest verdict before you spend days making it.</p></div>
@@ -59,10 +67,8 @@ export default function Home() {
 
       <section className="runs" id="pc">
         <h2>The cloud keeps the hours. Your PC does the heavy lifting.</h2>
-        <div className="places">
-          <div className="panel"><h3>In the cloud, day and night</h3><p>The desk, the schedule, YouTube research and everything the crew remembers. It runs on Render and Supabase, and you can approve from your phone.</p></div>
-          <div className="panel"><h3>On your PC, when it is on</h3><p>Claude Code writes with your own plan. Your graphics card cuts and captions Shorts, and your footage never leaves the machine.</p></div>
-        </div>
+        <p className="lead">The desk, the schedule and the crew’s memory live online, so you can approve from your phone. Claude Code writes with your own plan, and your footage never leaves your machine.</p>
+        <Beams />
         <p className="lead">PC off? Gemini takes over the writing, so there is still a report in the morning.</p>
       </section>
 

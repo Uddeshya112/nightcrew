@@ -2,6 +2,8 @@
 
 A YouTube crew that works while you sleep. Six AI specialists read your channel's analytics, study what is working in your niche, and leave a report, three ideas and a finished script on your desk. Nothing moves without your yes.
 
+**[Live site](https://nightcrew.onrender.com)** and **[demo with sample data](https://nightcrew.onrender.com/demo)**. The free server sleeps when unused, so the first visit can take up to a minute.
+
 ![The Nightcrew desk with sample data](docs/images/desk.png)
 
 ## What it does
@@ -73,6 +75,10 @@ npm run e2e     # full journey, needs Postgres and ffmpeg
 - Access to YouTube is read-only. It cannot upload, edit or delete.
 - It writes a production prompt for the full video. It does not animate it.
 - It makes no promise of views.
+
+## Credits
+
+The connections diagram adapts [Animated Beam](https://21st.dev/@dillionverma/components/animated-beam) by Magic UI. The live decision on the landing page takes its idea from [Bento Features](https://21st.dev/@sarmaasis/components/bento-features) by Caliper UI. Both were found on [21st.dev](https://21st.dev).
 
 ## Licence
 

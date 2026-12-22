@@ -5,6 +5,7 @@ import * as actions from '@/server/actions.ts';
 import type { Video } from '@/server/types.ts';
 import { LineChart, niceMax } from '../charts.tsx';
 import { RetentionChart } from '../retention-chart.tsx';
+import { Sparkline } from '../sparkline.tsx';
 import { Dialog, Empty } from './common.tsx';
 import { useDesk } from './context.tsx';
 
@@ -19,7 +20,8 @@ export function Channel() {
   const tile = (label: string, key: 'views' | 'minutes' | 'subs', show: (n: number) => string) => {
     const [n, b] = [w?.now[key] ?? 0, w?.before[key] ?? 0];
     const change = b ? Math.round(((n - b) / Math.abs(b)) * 100) : null;
-    return <div className="tile"><span>{label}</span><strong>{w ? show(n) : 'n/a'}</strong><small className={change == null ? 'dim' : change < 0 ? 'bad' : 'good'}>{change == null ? 'No earlier data' : `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change)}% on the 28 days before`}</small></div>;
+    const trend = stats.days.map((d) => (key === 'subs' ? d.subsGained - d.subsLost : d[key]));
+    return <div className="tile"><span>{label}</span><div className="row between nowrap"><strong>{w ? show(n) : 'n/a'}</strong><Sparkline values={trend} /></div><small className={change == null ? 'dim' : change < 0 ? 'bad' : 'good'}>{change == null ? 'No earlier data' : `${change < 0 ? 'Down' : 'Up'} ${Math.abs(change)}% on the 28 days before`}</small></div>;
   };
   const total = stats.traffic.reduce((t, s) => t + s.views, 0);
   const top = Math.max(1, ...stats.traffic.map((s) => s.views));

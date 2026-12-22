@@ -37,6 +37,11 @@ const idle = () => expect.poll(async () => (await sql`select 1 from jobs where s
 test('visitors see the landing page and demo, never the desk', async ({ request }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Go to sleep. Your channel stays up.');
+  await page.locator('.try').getByRole('button', { name: 'Approve' }).click();
+  await expect(page.locator('.try')).toContainText('Marshal’s notes on top', { timeout: 10_000 });
+  await page.getByRole('tab', { name: 'Research' }).click();
+  await expect(page.locator('.tour-frame [data-on="true"]')).toHaveAttribute('src', '/tour/research.webp');
+  await expect.poll(() => page.locator('.tour-frame img').first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(1000);
   for (const p of ['', '/channel', '/research', '/shorts', '/inbox', '/memory', '/settings']) {
     await page.goto(`/demo${p}`);
     await expect(page.getByText('You are looking at sample data')).toBeVisible();
