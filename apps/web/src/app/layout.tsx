@@ -10,6 +10,7 @@ import './styles/studio.css';
 import type { Metadata, Viewport } from 'next';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? 'http://localhost:3000'),
   title: { default: 'Nightcrew: a YouTube crew that works while you sleep', template: '%s | Nightcrew' },
   description:
     'Six AI specialists read your YouTube analytics, study your niche, and have your next script ready by morning. Nothing moves without your yes.',

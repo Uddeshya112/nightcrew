@@ -32,7 +32,7 @@ create table nightcrew.memories (
   evidence jsonb not null default '[]',
   uses integer not null default 0,
   used_at timestamptz,
-  vector real[],                                       -- compared in the app, see docs/decisions/0003
+  vector real[],                                       -- compared in the app, see docs/decisions/0003-no-vector-database.md
   vector_model text,
   active boolean not null default true,
   created_at timestamptz not null default now()

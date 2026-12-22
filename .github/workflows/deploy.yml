@@ -1,0 +1,19 @@
+name: Deploy
+# Goes live only after CI passed on main. Without the secret it does nothing.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions: {}
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::notice::RENDER_DEPLOY_HOOK is not set, so deploy by hand in Render."; exit 0; fi
+          curl --fail --silent --show-error --retry 3 -X POST "$HOOK" > /dev/null
