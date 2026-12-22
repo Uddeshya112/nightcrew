@@ -145,6 +145,7 @@ test('agents can be found, switched and rewritten', async () => {
   await page.getByRole('button', { name: /^Rules/ }).click();
   await page.locator('textarea.rules').fill('Only blue graphs');
   await page.getByRole('button', { name: 'Save rules' }).click();
+  await expect(page.getByText('Rules saved on this device')).toBeVisible();
   await page.reload();
   await expect(page.locator('.filter [role=status]')).toHaveText('11 on');
   await page.getByLabel('Search agents').fill('only blue graphs');
