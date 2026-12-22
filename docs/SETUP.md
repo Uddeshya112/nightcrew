@@ -20,7 +20,7 @@ Run `db/schedule.sql` in Supabase with your address and `CRON_SECRET`.
 
 ## 4. Google and Gemini
 
-The desk's Settings page walks through both. You need a Google OAuth client of type *Web application* with the redirect address shown there, and a free Gemini API key.
+The desk's Settings page walks through both. You need a Google OAuth client of type _Web application_ with the redirect address shown there, and a free Gemini API key.
 
 Publish the OAuth app ("In production"). Google expires access after seven days while an app is in "Testing".
 

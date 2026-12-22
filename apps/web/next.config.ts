@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const csp = [
   "default-src 'self'",
-  "img-src 'self' data: https://i.ytimg.com https://yt3.ggpht.com",
+  "img-src 'self' data: blob: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com",
   "style-src 'self' 'unsafe-inline'",
   // Next.js inlines small bootstrapping scripts.
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,

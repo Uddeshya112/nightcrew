@@ -21,9 +21,19 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   reporter: 'list',
-  use: { baseURL: TEST_ENV.PUBLIC_URL, launchOptions: { executablePath: process.env.CHROME_PATH }, trace: 'retain-on-failure' },
+  use: {
+    baseURL: TEST_ENV.PUBLIC_URL,
+    launchOptions: { executablePath: process.env.CHROME_PATH },
+    trace: 'retain-on-failure',
+  },
   webServer: [
     { command: 'node --experimental-strip-types --no-warnings e2e/fakes.ts', port: 9911, reuseExistingServer: false },
-    { command: `node scripts/migrate.mjs && npm run start -w @nightcrew/web -- -p ${port}`, url: `${TEST_ENV.PUBLIC_URL}/api/health`, env: TEST_ENV, reuseExistingServer: false, stdout: 'pipe' },
+    {
+      command: `node scripts/migrate.mjs && npm run start -w @nightcrew/web -- -p ${port}`,
+      url: `${TEST_ENV.PUBLIC_URL}/api/health`,
+      env: TEST_ENV,
+      reuseExistingServer: false,
+      stdout: 'pipe',
+    },
   ],
 });

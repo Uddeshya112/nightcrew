@@ -16,7 +16,8 @@ function connect() {
 
 /** One pool for the process, created on first use and kept across hot reloads. */
 export function db() {
-  return (store.nightcrewSql ??= connect());
+  store.nightcrewSql ??= connect();
+  return store.nightcrewSql;
 }
 
 /** jsonb parameter. The driver's own type is stricter than plain data objects allow. */

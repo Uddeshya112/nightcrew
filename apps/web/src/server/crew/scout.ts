@@ -1,20 +1,43 @@
-import { ageInDays, bestTimes, type Outlier, outlier, StudyNotes, studyPrompt, type Usual, usualViews, type VideoFacts } from '@nightcrew/core';
+import {
+  ageInDays,
+  bestTimes,
+  median,
+  type Outlier,
+  outlier,
+  pace,
+  StudyNotes,
+  Suggestions,
+  studyPrompt,
+  suggestChannelsPrompt,
+  type Usual,
+  usualViews,
+  type VideoFacts,
+} from '@nightcrew/core';
 import { db, json } from '../db.ts';
 import { LimitReached, messageOf, UserError } from '../errors.ts';
 import { watch } from '../gemini.ts';
+import type { Step } from '../queue.ts';
 import { preferences, savedSecrets } from '../settings.ts';
-import type { Step } from '../think.ts';
+import { think } from '../think.ts';
 import * as yt from '../youtube.ts';
-import { loadChannel } from './context.ts';
+import { feedOf, findPublic } from '../youtube-public.ts';
+import { about, loadChannel, mine } from './context.ts';
+import { takeReadings } from './ledger.ts';
 
 const LANGUAGE_CODES: Record<string, string> = { Hindi: 'hi', English: 'en', Hinglish: 'hi' };
 
-interface Baseline { usual: Usual; videos: VideoFacts[] }
+interface Baseline {
+  usual: Usual;
+  videos: VideoFacts[];
+}
 /** A channel's recent uploads and its usual views, kept for most of a day to save quota. */
 async function baseline(as: string, rivalId: string): Promise<Baseline> {
-  const [kept] = await db()<{ data: Baseline }[]>`select data from baselines where id = ${rivalId} and at > now() - interval '20 hours'`;
+  const [kept] = await db()<
+    { data: Baseline }[]
+  >`select data from baselines where id = ${rivalId} and at > now() - interval '20 hours'`;
   if (kept) return kept.data;
-  const videos = (await yt.uploads(as, `UU${rivalId.slice(2)}`, 40)).filter((v) => !v.live);
+  const videos = (await yt.uploads(as, rivalId, 40)).filter((v) => !v.live);
+  await takeReadings(videos, rivalId);
   const data: Baseline = { usual: usualViews(videos), videos };
   await db()`insert into baselines (id, data) values (${rivalId}, ${json(data)}) on conflict (id) do update set data = excluded.data, at = now()`;
   return data;
@@ -23,9 +46,17 @@ async function baseline(as: string, rivalId: string): Promise<Baseline> {
 /** Videos doing far better than their own channel usually does, from chosen rivals and a niche search. */
 export async function searchNiche(channelId: string, step: Step): Promise<void> {
   const { profile, stats } = await loadChannel(channelId);
-  const words = profile.keywords.split(',').map((w) => w.trim()).filter(Boolean).slice(0, 4);
-  const rivals = await db()<{ id: string; title: string }[]>`select id, title from rivals where channel_id = ${channelId}`;
-  if (!words.length && !rivals.length) throw new UserError('Add search words in Settings or channels to watch on the Research page first.');
+  const words = profile.keywords
+    .split(',')
+    .map((w) => w.trim())
+    .filter(Boolean)
+    .slice(0, 4);
+  const rivals = await db()<
+    { id: string; title: string }[]
+  >`select id, title from rivals where channel_id = ${channelId}`;
+  const canSearch = (await yt.accessOf(channelId)) !== 'public';
+  if (!rivals.length && !(canSearch && words.length))
+    throw new UserError('Add channels to watch on the Research page first.', 'nothing-to-watch');
 
   const seen = new Map<string, { video: VideoFacts; usual: Usual }>();
   const tolerate = async (run: () => Promise<void>) => {
@@ -39,35 +70,93 @@ export async function searchNiche(channelId: string, step: Step): Promise<void> 
     await step(`Checking ${r.title}`);
     await tolerate(async () => {
       const b = await baseline(channelId, r.id);
-      for (const video of b.videos) if (ageInDays(video.publishedAt) <= 60) seen.set(video.id, { video, usual: b.usual });
+      for (const video of b.videos)
+        if (ageInDays(video.publishedAt) <= 60) seen.set(video.id, { video, usual: b.usual });
     });
   }
   const strangers = new Map<string, VideoFacts>();
   const since = new Date(Date.now() - 30 * 86_400_000);
-  for (const w of words) {
+  if (!canSearch && words.length)
+    await step.skip('Searching all of YouTube needs a Google API key, so only your watched channels were checked');
+  for (const w of canSearch ? words : []) {
     await step(`Searching “${w}”`);
     await tolerate(async () => {
       const ids = await yt.searchVideos(channelId, w, since, profile.region, LANGUAGE_CODES[profile.language] ?? 'en');
-      for (const v of await yt.videoDetails(channelId, ids)) if (!seen.has(v.id) && v.channelId !== channelId && !v.live) strangers.set(v.id, v);
+      for (const v of await yt.videoDetails(channelId, ids))
+        if (!seen.has(v.id) && v.channelId !== channelId && !v.live) strangers.set(v.id, v);
     });
   }
   const checked = new Set<string>();
   for (const video of [...strangers.values()].sort((a, b) => b.views - a.views)) {
     if (!checked.has(video.channelId) && checked.size >= 12) continue;
     checked.add(video.channelId);
-    await tolerate(async () => void seen.set(video.id, { video, usual: (await baseline(channelId, video.channelId)).usual }));
+    await tolerate(
+      async () => void seen.set(video.id, { video, usual: (await baseline(channelId, video.channelId)).usual }),
+    );
   }
 
   const measured = [...seen.values()].flatMap(({ video, usual }) => outlier(video, usual) ?? []);
-  const keep: Outlier[] = measured.filter((v) => v.ratio >= 1.5).sort((a, b) => b.ratio - a.ratio).slice(0, 40);
+  const keep: Outlier[] = measured
+    .filter((v) => v.ratio >= 1.5)
+    .sort((a, b) => b.ratio - a.ratio)
+    .slice(0, 40);
   await db()`delete from finds where channel_id = ${channelId} and at < now() - interval '45 days'`;
+  const climbing = await paces([...new Set(keep.map((v) => v.channelId))]);
   for (const v of keep) {
-    await db()`insert into finds (channel_id, id, rival_id, rival, title, views, usual, ratio, published_at, duration)
-      values (${channelId}, ${v.id}, ${v.channelId}, ${v.channelTitle}, ${v.title}, ${v.views}, ${v.usual}, ${v.ratio}, ${v.publishedAt}, ${v.duration})
-      on conflict (channel_id, id) do update set title = excluded.title, views = excluded.views, usual = excluded.usual, ratio = excluded.ratio, at = now()`;
+    await db()`insert into finds (channel_id, id, rival_id, rival, title, views, usual, ratio, published_at, duration, short, pace)
+      values (${channelId}, ${v.id}, ${v.channelId}, ${v.channelTitle}, ${v.title}, ${v.views}, ${v.usual}, ${v.ratio}, ${v.publishedAt}, ${v.duration}, ${v.short ?? null}, ${climbing.get(v.id) ?? null})
+      on conflict (channel_id, id) do update set title = excluded.title, views = excluded.views, usual = excluded.usual, ratio = excluded.ratio, short = coalesce(excluded.short, finds.short), pace = excluded.pace, at = now()`;
   }
+  await step(`${keep.length} ${keep.length === 1 ? 'video beats' : 'videos beat'} their channel’s usual`);
   const { timeZone } = await preferences();
   await db()`update channels set stats = ${json({ ...stats, bestTimes: bestTimes(measured, timeZone) })} where id = ${channelId}`;
+}
+
+/** Views per day of every video we have at least two readings of. */
+async function paces(owners: string[]): Promise<Map<string, number>> {
+  const rows = await db()<
+    { id: string; day: string; views: number }[]
+  >`select video_id as id, day::text, views from readings where owner_id = any(${owners}) and day > current_date - 8`;
+  return pace(rows);
+}
+
+/** Asks for channels worth watching and keeps only those that exist and are still uploading. */
+export async function suggestChannels(channelId: string, step: Step): Promise<void> {
+  const c = await loadChannel(channelId);
+  const have = await db()<
+    { id: string; title: string }[]
+  >`select id, title from rivals where channel_id = ${channelId}`;
+  await step('Thinking of channels your viewers would like');
+  const { value } = await think(
+    suggestChannelsPrompt(
+      (await about(c, 'channels to learn from')).text,
+      await mine(channelId, 8),
+      have.map((h) => h.title),
+    ),
+    Suggestions,
+    step,
+  );
+  const known = new Set([channelId, ...have.map((h) => h.id)]);
+  let added = 0;
+  for (const s of value.channels) {
+    if (added === 8) break;
+    try {
+      const found = await findPublic(s.handle);
+      if (known.has(found.id)) continue;
+      const { videos } = await feedOf(found.id);
+      const newest = videos[0];
+      // A name that exists but went quiet, or never had an audience, teaches nothing.
+      if (!newest || ageInDays(newest.publishedAt) > 60 || median(videos.map((v) => v.views)) < 200) continue;
+      known.add(found.id);
+      await db()`insert into rivals (channel_id, id, title) values (${channelId}, ${found.id}, ${found.title}) on conflict do nothing`;
+      added++;
+      await step(`Added ${found.title}: ${s.why || 'similar audience'}`);
+    } catch (e) {
+      if (!(e instanceof UserError)) throw e;
+      if (e.code === 'offline') throw e;
+    }
+  }
+  if (!added) throw new UserError('None of the suggested channels could be confirmed. Add one yourself and try again.');
 }
 
 /** Gemini watches the strongest unseen finds. Stops quietly once the free allowance is gone. */
@@ -75,14 +164,14 @@ export async function studyFinds(channelId: string, step: Step): Promise<void> {
   if (!(await savedSecrets()).gemini_key) return;
   const { profile } = await loadChannel(channelId);
   const rows = await db()<{ id: string; title: string; ratio: number }[]>`
-    select id, title, ratio from finds where channel_id = ${channelId} and notes is null and duration between 5 and 1500 order by ratio desc limit ${profile.watch}`;
+    select id, title, ratio from finds where channel_id = ${channelId} and notes is null and (duration = 0 or duration between 5 and 1500) order by ratio desc limit ${profile.watch}`;
   for (const f of rows) {
     await step(`Watching “${f.title.slice(0, 80)}”`);
     try {
       const notes = await watch(f.id, studyPrompt(profile.niche, profile.language, f.ratio), StudyNotes);
       await db()`update finds set notes = ${json(notes)} where channel_id = ${channelId} and id = ${f.id}`;
     } catch (e) {
-      await step(messageOf(e));
+      await step.skip(messageOf(e));
       if (e instanceof LimitReached) return;
     }
   }

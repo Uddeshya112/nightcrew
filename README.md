@@ -10,14 +10,14 @@ A YouTube crew that works while you sleep. Six AI specialists read your channel'
 
 ## What it does
 
-| Crew | Job |
-| --- | --- |
-| **Ledger** | Reads YouTube Analytics and finds the exact second viewers leave. Gemini then watches those seconds and says what was on screen. |
-| **Scout** | Finds videos beating *their own channel's* usual views, so an idea stands out and not an audience. |
-| **Penn** | Turns an approved idea into a script, scenes, titles, thumbnail prompts, description and tags. |
-| **Marshal** | Checks hook, pace, originality and YouTube's rules before you spend days on production. |
-| **Splice** | Cuts captioned 9:16 Shorts from your long videos, on your own PC. |
-| **Echo** | Drafts replies to new comments. |
+| Crew        | Job                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Ledger**  | Reads YouTube Analytics and finds the exact second viewers leave. Gemini then watches those seconds and says what was on screen. |
+| **Scout**   | Finds videos beating _their own channel's_ usual views, so an idea stands out and not an audience.                               |
+| **Penn**    | Turns an approved idea into a script, scenes, titles, thumbnail prompts, description and tags.                                   |
+| **Marshal** | Checks hook, pace, originality and YouTube's rules before you spend days on production.                                          |
+| **Splice**  | Cuts captioned 9:16 Shorts from your long videos, on your own PC.                                                                |
+| **Echo**    | Drafts replies to new comments.                                                                                                  |
 
 Every rejection and change request is remembered and read before the next idea.
 

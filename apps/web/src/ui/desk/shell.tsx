@@ -1,144 +1,172 @@
 'use client';
-import { CREW, CREW_IDS } from '@nightcrew/core';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as actions from '@/server/actions.ts';
-import type { JobView, Workspace } from '@/server/types.ts';
-import { CrewMember, Logo } from '../crew-art.tsx';
-import { ThemeToggle } from '../theme-toggle.tsx';
-import { Dialog } from './common.tsx';
+import type { Workspace } from '@/server/types.ts';
+import { Icon, type IconName } from '../kit/icon.tsx';
+import { Logo } from '../kit/logo.tsx';
+import { Dialog } from '../kit/parts.tsx';
+import { ThemeToggle } from '../kit/theme-toggle.tsx';
+import type { Page } from '../pages.ts';
+import { AddIdea } from './add-idea.tsx';
+import { AskPanel } from './ask.tsx';
 import { DeskProvider, useDesk } from './context.tsx';
+import { LiveLine, useLive } from './live.tsx';
 
-export const PAGES = {
-  board: 'Board', channel: 'Channel', research: 'Research', shorts: 'Shorts', inbox: 'Inbox', memory: 'Memory', settings: 'Settings',
-} as const;
-export type Page = keyof typeof PAGES;
-
-const ICONS: Record<Page, string> = {
-  board: 'M3 4h4v12H3zM8.5 4h4v8h-4zM14 4h4v5h-4z', channel: 'M3 15l5-6 3.5 3.5L18 5M3 18h15', research: 'M9 4a5 5 0 1 0 0 10A5 5 0 0 0 9 4zM13 13l4.5 4.5',
-  shorts: 'M6 3h9v15H6zM9 8l4 2.5L9 13z', inbox: 'M3 5h15v10h-9l-4 3v-3H3z', memory: 'M10.5 3a6 6 0 0 0-3 11.200V17h6v-2.800A6 6 0 0 0 10.500 3zM8 19h5', settings: 'M4 6h13M4 11h13M4 16h13M7 4v4M13 9v4M9 14v4',
+const NAMES: Record<Page, string> = {
+  today: 'Today',
+  videos: 'Videos',
+  brain: 'Brain',
+  channel: 'Channel',
+  research: 'Research',
+  comments: 'Comments',
+  shorts: 'Shorts',
+  runs: 'Runs',
+  settings: 'Settings',
 };
+/** The four places that matter on a phone. The rest is one tap further. */
+const FIRST: Page[] = ['today', 'videos', 'brain', 'channel'];
+const REST: Page[] = ['research', 'comments', 'shorts', 'runs', 'settings'];
 
 export function DeskShell({ ws, page, children }: { ws: Workspace; page: Page; children: React.ReactNode }) {
-  return <DeskProvider ws={ws}><Frame page={page}>{children}</Frame></DeskProvider>;
+  return (
+    <DeskProvider ws={ws}>
+      <Frame page={page}>{children}</Frame>
+    </DeskProvider>
+  );
 }
 
 function Frame({ page, children }: { page: Page; children: React.ReactNode }) {
-  const { ws, base, run } = useDesk();
+  const { ws, base, run, asking, setAsking, adding, setAdding } = useDesk();
   const jobs = useLive(ws);
-  const running = jobs.find((j) => j.status === 'running');
-  const waiting = jobs.filter((j) => j.status === 'waiting').length;
-  const last = jobs.at(-1);
-  const [hidden, setHidden] = useState(0);
-  const needs = ws.items.filter((i) => i.status === 'needs_you').length;
+  const [more, setMore] = useState(false);
+  const working = jobs.some((j) => j.status === 'running' || (j.status === 'waiting' && !j.runAfter));
+  const deciding = ws.items.filter((i) => i.status === 'needs_you').length;
+  useEffect(() => {
+    const open = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setAsking(true);
+      }
+    };
+    addEventListener('keydown', open);
+    return () => removeEventListener('keydown', open);
+  }, [setAsking]);
+
+  const link = (p: Page, onClick?: () => void) => (
+    <Link
+      key={p}
+      href={p === 'today' ? base : `${base}/${p}`}
+      aria-current={p === page ? 'page' : undefined}
+      onClick={onClick}
+    >
+      <Icon name={p as IconName} />
+      <span>{NAMES[p]}</span>
+      {p === 'today' && deciding > 0 && <b className="figure">{deciding}</b>}
+    </Link>
+  );
   return (
     <div className="desk">
       <aside>
-        <Link href="/" aria-label="Nightcrew home"><Logo /></Link>
+        <Link href="/" aria-label="Nightcrew home">
+          <Logo />
+        </Link>
         <nav aria-label="Desk">
-          {(Object.keys(PAGES) as Page[]).map((p) => (
-            <Link key={p} href={p === 'board' ? base : `${base}/${p}`} aria-current={p === page ? 'page' : undefined}>
-              <svg viewBox="0 0 21 21" width="19" height="19" aria-hidden="true"><path d={ICONS[p]} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" /></svg>
-              {PAGES[p]}{p === 'board' && needs > 0 && <b>{needs}</b>}
-            </Link>
-          ))}
+          {FIRST.map((p) => link(p))}
+          <hr />
+          {REST.map((p) => link(p))}
         </nav>
         <div className="aside-foot">
-          <a className="pc" href="/studio"><span>Studio<small>53 agents, runs in your browser</small></span></a>
-          {ws.channels.length > 1 && (
-            <select aria-label="Channel" value={ws.channel?.id} onChange={(e) => { const id = e.target.value; void run(() => actions.switchChannel(id)); }}>
-              {ws.channels.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-            </select>
-          )}
+          <a className="plain button" href="/studio">
+            Open the Studio
+          </a>
+          <Channels />
           <PcStatus />
         </div>
       </aside>
+
       <div className="stage">
-        <div className="shift">
-          <ul className="windows" aria-label="Crew">
-            {CREW_IDS.map((id) => (
-              <li key={id} data-crew={id} data-lit={running?.crew === id} title={`${CREW[id].name}: ${CREW[id].job}`}><CrewMember id={id} /><span>{CREW[id].name}</span></li>
-            ))}
-          </ul>
-          <p className="now" role="status">
-            {running ? <><strong>{CREW[running.crew].name}</strong> {running.step}{waiting > 0 && <span className="dim"> ({waiting} more waiting)</span>}</>
-              : last?.status === 'failed' && last.id !== hidden ? <><span className="bad">{CREW[last.crew].name} stopped: {last.error}</span> <button className="quiet" onClick={() => setHidden(last.id)}>Dismiss</button></>
-              : waiting ? 'Starting the next job' : 'The crew is off shift. Everything is up to date.'}
+        <header className="top">
+          <Link href="/" className="top-mark" aria-label="Nightcrew home">
+            <Logo mark />
+          </Link>
+          <strong className="top-channel grow">{ws.channel?.title ?? 'Your desk'}</strong>
+          <ThemeToggle />
+          <button type="button" onClick={() => setAsking(true)} aria-keyshortcuts="Control+K Meta+K">
+            <Icon name="ask" size={19} /> Ask
+          </button>
+          {ws.channel && (
+            <button
+              type="button"
+              className="run"
+              disabled={working}
+              onClick={() => run(() => actions.runCrew('daily'))}
+            >
+              {working ? 'Working' : 'Run the shift now'}
+            </button>
+          )}
+        </header>
+        <LiveLine jobs={jobs} />
+        {ws.demo && (
+          <p className="notice small">
+            <span>Sample channel. The numbers are invented, the analysis and the memory run on the real code.</span>
+            <Link href="/">About Nightcrew</Link>
           </p>
-          <div className="row"><ThemeToggle /><button className="primary" onClick={() => run(() => actions.runCrew('daily'))}>Run tonight’s shift</button></div>
-        </div>
-        {ws.demo && <p className="notice">You are looking at sample data. The channel and numbers are invented; the analysis runs on the real code. <Link href="/">About Nightcrew</Link></p>}
+        )}
         <main>{children}</main>
-        {ws.channel && <AskBar />}
       </div>
+
+      <nav className="tabbar" aria-label="Desk">
+        {FIRST.map((p) => link(p))}
+        <button type="button" aria-expanded={more} data-current={REST.includes(page)} onClick={() => setMore(true)}>
+          <Icon name="more" />
+          <span>More</span>
+        </button>
+      </nav>
+      {more && (
+        <Dialog title="More" onClose={() => setMore(false)} className="sheet">
+          <nav className="more" aria-label="More pages">
+            {REST.map((p) => link(p, () => setMore(false)))}
+            <a href="/studio">
+              <Icon name="file" />
+              <span>Studio</span>
+            </a>
+          </nav>
+          <Channels />
+          <PcStatus />
+        </Dialog>
+      )}
+      {asking && <AskPanel onClose={() => setAsking(false)} />}
+      {adding && <AddIdea at={adding.at} onClose={() => setAdding(null)} />}
     </div>
   );
 }
 
-/** Follows running jobs, and reloads the page's data when something finished. */
-function useLive(ws: Workspace): JobView[] {
-  const router = useRouter();
-  const [jobs, setJobs] = useState(ws.jobs);
-  const shown = useRef(ws.stamp);
-  useEffect(() => { setJobs(ws.jobs); shown.current = ws.stamp; }, [ws.jobs, ws.stamp]);
-  const active = jobs.some((j) => j.status === 'running' || j.status === 'waiting');
-  useEffect(() => {
-    if (ws.demo) return;
-    let stop = false;
-    const tick = async () => {
-      if (!document.hidden) {
-        try {
-          const r = await fetch('/api/live', { cache: 'no-store' });
-          if (r.ok && !stop) {
-            const live = (await r.json()) as { jobs: JobView[]; stamp: string };
-            setJobs(live.jobs);
-            if (shown.current !== live.stamp) router.refresh();
-          }
-        } catch { /* offline for a moment, try again next time */ }
-      }
-      if (!stop) timer = setTimeout(tick, active ? 2000 : 8000);
-    };
-    let timer = setTimeout(tick, active ? 1000 : 4000);
-    return () => { stop = true; clearTimeout(timer); };
-  }, [ws.demo, active, router]);
-  return jobs;
+function Channels() {
+  const { ws, run } = useDesk();
+  if (ws.channels.length < 2) return null;
+  return (
+    <select
+      aria-label="Channel"
+      value={ws.channel?.id}
+      onChange={(e) => void run(() => actions.switchChannel(e.target.value))}
+    >
+      {ws.channels.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.title}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 function PcStatus() {
   const { ws, base } = useDesk();
   const pc = ws.companions.find((c) => c.online) ?? ws.companions[0];
+  if (!pc) return null;
   return (
-    <Link href={`${base}/settings#pc`} className="pc" data-online={pc?.online ?? false}>
-      <i aria-hidden="true" /><span>{pc ? pc.name : 'No PC paired'}<small>{!pc ? 'Pair it in Settings' : !pc.online ? 'Offline' : pc.info?.claude ? 'Online, Claude Code ready' : 'Online, no Claude Code'}</small></span>
+    <Link href={`${base}/settings#pc`} className="lamp small quiet" data-on={pc.online}>
+      {pc.name}, {!pc.online ? 'offline' : pc.info?.claude ? 'Claude Code ready' : 'online'}
     </Link>
-  );
-}
-
-function AskBar() {
-  const { ws, run, busy, say } = useDesk();
-  const [answer, setAnswer] = useState<{ q: string; a: string } | null>(null);
-  const [asking, setAsking] = useState(false);
-  return (
-    <>
-      <form
-        className="askbar"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const form = e.currentTarget;
-          const q = String(new FormData(form).get('q')).trim();
-          if (!q) return;
-          if (ws.demo) return say('Questions are answered in your own copy, from your own numbers.');
-          setAsking(true);
-          const r = await run(() => actions.ask(q));
-          setAsking(false);
-          if (r.answer) { setAnswer({ q, a: r.answer }); form.reset(); }
-        }}
-      >
-        <input name="q" aria-label="Ask the crew" placeholder="Ask the crew: what was the biggest mistake in my last three videos?" maxLength={1000} />
-        <button disabled={asking || busy}>{asking ? 'Thinking' : 'Ask'}</button>
-      </form>
-      {answer && <Dialog title={answer.q} onClose={() => setAnswer(null)}><p className="prose">{answer.a}</p></Dialog>}
-    </>
   );
 }

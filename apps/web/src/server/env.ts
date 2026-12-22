@@ -20,7 +20,8 @@ let cached: z.output<typeof Env> | undefined;
 export function env() {
   if (!cached) {
     const r = Env.safeParse({ ...process.env, PUBLIC_URL: process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL });
-    if (!r.success) throw new Error(`Missing or invalid environment: ${r.error.issues.map((i) => i.path.join('.')).join(', ')}`);
+    if (!r.success)
+      throw new Error(`Missing or invalid environment: ${r.error.issues.map((i) => i.path.join('.')).join(', ')}`);
     cached = { ...r.data, PUBLIC_URL: r.data.PUBLIC_URL.replace(/\/$/, '') };
   }
   return cached;

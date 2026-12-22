@@ -1,103 +1,290 @@
-import { clock, count, CREW, CREW_IDS } from '@nightcrew/core';
-import { AGENTS, type DeptId, DEPTS } from '@nightcrew/core/studio';
+import { clock, count, nextFreeSlot } from '@nightcrew/core';
+import { AGENTS, DEPTS, type DeptId } from '@nightcrew/core/studio';
 import Link from 'next/link';
-import { demoWorkspace } from '@/demo/workspace.ts';
-import { BrainMap } from '@/ui/brain-map.tsx';
-import { CrewMember, Logo } from '@/ui/crew-art.tsx';
-import { Beams } from '@/ui/landing/beams.tsx';
-import { Tour } from '@/ui/landing/tour.tsx';
-import { TryDecision } from '@/ui/landing/try-it.tsx';
-import { RetentionChart } from '@/ui/retention-chart.tsx';
-import { NightScene } from '@/ui/landing/night-scene.tsx';
+import { demoWorkspace, storiesKnown } from '@/demo/workspace.ts';
+import { Logo } from '@/ui/kit/logo.tsx';
+import { RetentionChart } from '@/ui/kit/retention-chart.tsx';
+import { NightBoard } from '@/ui/landing/night-board.tsx';
+import { TryDecision } from '@/ui/landing/try-decision.tsx';
+import { SampleBrain, TryRepeat } from '@/ui/landing/try-memory.tsx';
 
 const REPO = 'https://github.com/Uddeshya112/nightcrew';
-const agentMap = (Object.keys(DEPTS) as DeptId[]).map((d) => ({ id: d, label: DEPTS[d], tone: 'plain' as const, nodes: AGENTS.filter((a) => a.dept === d).flatMap((a) => a.rules.map((r, i) => ({ id: `${a.id}${i}`, text: `${a.name}: ${r}` }))) }));
+// The sample channel moves with the calendar, so its dates are never in the past.
 export const dynamic = 'force-dynamic';
+
+const PATH = [
+  [
+    'decide',
+    'Decide',
+    'Up to three ideas are waiting in the morning, each with the evidence behind it. You say yes or no.',
+  ],
+  [
+    'write',
+    'Write',
+    'The crew writes the script, shot list, titles, thumbnail prompts and tags, then checks its own work.',
+  ],
+  [
+    'make',
+    'Make',
+    'Voice, visuals, edit and thumbnail each get a day. Take the files to any tool, or open them in Claude Code on your PC.',
+  ],
+  ['publish', 'Publish', 'The video takes the next free slot in your schedule. Uploading stays yours.'],
+  ['live', 'Live', 'After a week the result is held against the forecast, and the memory learns from it.'],
+] as const;
+const RUNS_ON = [
+  [
+    'Your channel',
+    'Its @handle is enough to start. Sign in with YouTube, read-only, for watch time and the exact second people leave.',
+  ],
+  ['The thinking', 'Claude Code with your own plan while your PC is on. Google’s free Gemini key while it is off.'],
+  [
+    'The website',
+    'The free plans of Render and Supabase. It goes to sleep when nobody is there, so the first visit can take a minute.',
+  ],
+  ['Your footage', 'Stays on your PC. Only small previews of finished Shorts go online.'],
+];
+const WILL_NOT = [
+  ['Upload for you', 'It can read YouTube and nothing else. You press publish.'],
+  [
+    'Copy other channels',
+    'It learns why a video worked. A story that comes too close to one it has seen is sent back.',
+  ],
+  ['Animate the film', 'You get every file and prompt to make it with, and Shorts cut from the finished film.'],
+  ['Promise views', 'It makes a forecast, shows how often it was right, and your viewers decide.'],
+];
 
 export default function Home() {
   const ws = demoWorkspace();
-  const video = ws.videos[0]!;
-  const pack = ws.items.find((i) => i.pack)!;
+  const idea = ws.items.find((i) => i.status === 'needs_you' && i.kind === 'long')!;
+  const video = ws.videos.find((v) => v.reasons.length && v.retention)!;
+  const cadence = ws.channel!.profile.cadence;
+  const slot = nextFreeSlot(
+    'long',
+    cadence,
+    ws.setup.timeZone,
+    ws.items.flatMap((i) => i.plannedFor ?? []),
+    3,
+    Date.parse(ws.now),
+  )!;
+  const day = (iso: string) =>
+    new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: ws.setup.timeZone })
+      .format(new Date(iso))
+      .replace(',', '');
+  const brain = {
+    memories: ws.memories,
+    items: ws.items.map((i) => ({ ...i, pack: null, versions: [] })),
+    videos: ws.videos,
+    finds: ws.finds,
+  };
+
   return (
-    <div className="landing" data-theme="night">
-      <header className="bar">
+    <div className="landing" data-theme="dark">
+      <header className="mast">
         <Logo />
-        <nav aria-label="Main"><a href="#tour">The desk</a><a href="#shift">A night’s work</a><a href="#studio">Studio</a><a href="#limits">Limits</a><Link className="button" href="/desk">Open desk</Link></nav>
+        <nav aria-label="Main">
+          <Link href="/demo">Sample channel</Link>
+          <a href="/studio">Studio</a>
+          <a href={REPO}>GitHub</a>
+          <Link className="button" href="/desk">
+            Open your desk
+          </Link>
+        </nav>
       </header>
-      <NightScene>
-        <section className="hero">
-          <h1>Go to sleep. <span>Your channel stays up.</span></h1>
-          <p>Nightcrew reads your YouTube analytics, studies what is working in your niche and has your next script ready by morning. Nothing moves without your yes.</p>
-          <div className="row"><Link className="button primary" href="/demo">Explore the demo</Link><a className="button" href="/studio">Open the free Studio</a></div>
-        </section>
-        <section className="cliff">
-          <h2>See the second they leave</h2>
-          <p>This ridge is a retention curve. Most of it falls gently. Nightcrew looks for the cliff, watches that moment and tells you what was on screen.</p>
-        </section>
-      </NightScene>
-      <section className="building" aria-label="The crew">
-        <div className="roof" aria-hidden="true"><i /><i /><i /></div>
-        <ul>{CREW_IDS.map((id, i) => (
-          <li key={id} data-crew={id} style={{ '--n': i } as React.CSSProperties}>
-            <div className="pane"><CrewMember id={id} /></div>
-            <h2>{CREW[id].name}</h2><p>{CREW[id].detail}</p>
-          </li>
-        ))}</ul>
-        <div className="street" aria-hidden="true" />
+
+      <section className="hero">
+        <div className="hero-words">
+          <h1>Go to sleep. Your channel stays up.</h1>
+          <p>
+            Every night Nightcrew reads your YouTube numbers, watches what works in your niche and leaves you ideas
+            worth a yes. Say yes, and script, shots, titles and slot are ready.
+          </p>
+          <div className="row">
+            <Link className="button primary" href="/demo">
+              Look around a sample channel
+            </Link>
+            <a className="button" href="/studio">
+              Try the Studio, no account
+            </a>
+          </div>
+        </div>
+        <NightBoard start={ws.now} />
       </section>
 
-      <section className="look" id="tour">
-        <h2>One desk for all of it</h2>
-        <Tour />
+      <section className="path">
+        <h2>From an idea to a published video</h2>
+        <ol>
+          {PATH.map(([stage, name, text]) => (
+            <li className="clip" key={stage} data-stage={stage}>
+              <h3 className="clip-bar">{name}</h3>
+              <p className="clip-body">{text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      <section className="work" id="shift">
-        <h2>One night’s work</h2>
-        <p className="lead">This is the order things happen in, shown with the demo channel’s sample data.</p>
-        <article>
-          <div><h3>Ledger finds where viewers leave</h3><p>Every retention curve falls. Ledger marks only the moments that fall faster than the curve around them, then Gemini watches those seconds and says what was on screen.</p></div>
-          <figure className="panel"><figcaption>“{video.title}”, viewers still watching</figcaption>
-            <RetentionChart retention={video.retention!} duration={video.duration} drops={video.drops} />
-            <p><strong>{clock(video.drops[0]!.from)}</strong> {video.reasons[0]!.why}</p></figure>
-        </article>
-        <article>
-          <div><h3>Scout finds what your niche wants</h3><p>Big channels always look popular. Scout compares each video with its own channel’s usual views, so what stands out is the idea and not the audience it already had.</p></div>
-          <figure className="panel"><figcaption>Beating their usual</figcaption><ul className="finds">{ws.finds.slice(0, 3).map((f) => <li key={f.id}><b>{f.ratio}x</b><div><strong>{f.title}</strong><small className="dim">{f.rival}, {count(f.views)} views against a usual {count(f.usual)}</small></div></li>)}</ul></figure>
-        </article>
-        <article>
-          <div><h3>You decide, Penn writes</h3><p>Each idea shows the evidence it came from. Approve it and Penn writes the script, scenes, titles, thumbnail prompts, description and tags. Reject it with a reason and the crew remembers.</p></div>
-          <TryDecision title={ws.items[0]!.title} story={ws.items[0]!.idea.story!} evidence={ws.items[0]!.idea.evidence![0]!} />
-        </article>
-        <article>
-          <div><h3>Marshal says what is wrong with it</h3><p>A separate check reads the script cold. Lengths and tag limits are measured in code. Hook, pace, originality and YouTube’s rules get an honest verdict before you spend days making it.</p></div>
-          <figure className="panel"><figcaption>“{pack.title}”</figcaption><ul className="checks">{pack.pack!.checks.slice(2, 8).map((c) => <li key={c.name} data-ok={c.ok}><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label={c.ok ? 'Passed' : 'Flagged'}><path d={c.ok ? 'M2.500 8.500l3.500 3.500 7.500-8' : 'M8 2.500v7M8 12.500v1'} fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" /></svg><strong>{c.name}</strong><span className="dim">{c.note}</span></li>)}</ul></figure>
-        </article>
+      <section className="split">
+        <div>
+          <h2>You only have to say yes or no</h2>
+          <p>
+            An idea arrives with its reasons: what is rising in your niche, what your own viewers do, and what the crew
+            knows about your taste. Turn one down and say why, and the next ones are better.
+          </p>
+          <p className="quiet">Go on, decide this one.</p>
+        </div>
+        <TryDecision
+          title={idea.title}
+          minutes={idea.idea.minutes!}
+          story={idea.idea.story!}
+          why={idea.idea.why!}
+          forecast={idea.forecast!}
+          slot={day(slot)}
+          evidence={{
+            ratio: idea.idea.evidence![0]!.ratio,
+            title: idea.idea.evidence![0]!.title,
+            rival: idea.idea.evidence![0]!.rival,
+          }}
+        />
       </section>
 
-      <section className="studio-teaser" id="studio">
-        <h2>53 agents, one brief, no bill</h2>
-        <p className="lead">The Studio turns a topic into a script, a 360p storyboard you can play, titles, thumbnails and an export bundle. Use your own free Gemini key, or none at all.</p>
-        <BrainMap clusters={agentMap} centre="Studio" label="The 53 agents of the Studio in six departments, one point for each rule" />
-        <div className="row"><a className="button primary" href="/studio">Open the Studio</a><p className="dim">No account. Your scripts and screenshots stay in your browser.</p></div>
+      <section className="split wide-left">
+        <figure className="surface">
+          <figcaption>Viewers still watching “{video.title}”</figcaption>
+          <RetentionChart retention={video.retention!} duration={video.duration} drops={video.drops} height={260} />
+          <p>
+            <strong className="figure">{clock(video.drops[0]!.from)}</strong> {video.reasons[0]!.why}
+          </p>
+        </figure>
+        <div>
+          <h2>It finds the second they leave</h2>
+          <p>
+            Every retention curve falls. The crew marks only the moments that fall faster than the curve around them,
+            watches those seconds and tells you what was on screen.
+          </p>
+        </div>
       </section>
 
-      <section className="runs" id="pc">
-        <h2>The cloud keeps the hours. Your PC does the heavy lifting.</h2>
-        <p className="lead">The desk, the schedule and the crew’s memory live online, so you can approve from your phone. Claude Code writes with your own plan, and your footage never leaves your machine.</p>
-        <Beams />
-        <p className="lead">PC off? Gemini takes over the writing, so there is still a report in the morning.</p>
+      <section className="split">
+        <div>
+          <h2>It can tell a good idea from a big audience</h2>
+          <p>
+            Large channels always look popular. Every video in your niche is measured against its own channel’s usual
+            views, so what stands out is the idea.
+          </p>
+        </div>
+        <ul className="outliers">
+          {ws.finds.slice(0, 3).map((f) => (
+            <li key={f.id}>
+              <b className="figure">{f.ratio}x</b>
+              <div>
+                <strong>{f.title}</strong>
+                <small className="quiet">
+                  {count(f.views)} views, {f.rival} usually gets {count(f.usual)}
+                </small>
+                <i style={{ '--share': f.ratio / ws.finds[0]!.ratio } as React.CSSProperties} />
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      <section className="limits" id="limits">
-        <h2>What it will not do</h2>
-        <dl>
-          <div><dt>Upload for you</dt><dd>Access to YouTube is read-only. You press publish.</dd></div>
-          <div><dt>Copy other channels</dt><dd>It learns why a video worked. Marshal flags a script that gets too close to the story.</dd></div>
-          <div><dt>Animate the whole video</dt><dd>You get a scene-by-scene production prompt to make the video with, plus Shorts cut from the finished film.</dd></div>
-          <div><dt>Promise views</dt><dd>It gives you better decisions, faster. The audience still decides.</dd></div>
-        </dl>
+      <section className="mind">
+        <div className="mind-words">
+          <h2>It remembers, and it changes its mind</h2>
+          <p>
+            Your taste, every story you have told, what worked and what viewers ask for. Each memory knows where it came
+            from. What keeps proving true gets stronger, what stops being true is let go, and you can undo any of it.
+          </p>
+        </div>
+        <SampleBrain ws={brain} now={Date.parse(ws.now)} first="m4" />
+        <div className="split">
+          <div>
+            <h3>Try to repeat yourself</h3>
+            <p className="quiet">
+              This compares your idea with the sample channel’s stories and its niche. It runs here, with the code the
+              crew uses before it writes anything.
+            </p>
+          </div>
+          <TryRepeat
+            known={storiesKnown(ws)}
+            first="A night courier delivers food to a gate, but there is no building behind it"
+          />
+        </div>
       </section>
-      <footer><Logo /><p>Open source under the MIT licence. <a href={REPO}>GitHub</a></p></footer>
+
+      <section className="split">
+        <div>
+          <h2>No account? Start with the Studio</h2>
+          <p>
+            {AGENTS.length} agents turn one topic into a script, a storyboard you can play, titles, thumbnails and an
+            export bundle. It runs in your browser with your own free Gemini key, or with none, and saves nothing on a
+            server.
+          </p>
+        </div>
+        <div>
+          <form action="/studio" className="start">
+            <label className="field">
+              <span>What is your next video about?</span>
+              <textarea
+                name="topic"
+                rows={2}
+                maxLength={1500}
+                placeholder="A lift that skips one floor, until tonight"
+                required
+              />
+            </label>
+            <button type="submit" className="primary">
+              Take it to the Studio
+            </button>
+          </form>
+          <ul className="teams small">
+            {(Object.keys(DEPTS) as DeptId[]).map((d) => (
+              <li key={d}>
+                <span className="figure">{AGENTS.filter((a) => a.dept === d).length}</span> {DEPTS[d]}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="terms">
+        <div>
+          <h2>What it runs on</h2>
+          <Terms of={RUNS_ON} />
+        </div>
+        <div>
+          <h2>What it will not do</h2>
+          <Terms of={WILL_NOT} />
+        </div>
+      </section>
+
+      <section className="morning" data-theme="light">
+        <h2>Good morning. Two ideas are waiting for you.</h2>
+        <div className="row">
+          <Link className="button primary" href="/demo">
+            Look around a sample channel
+          </Link>
+          <Link className="button" href="/desk">
+            Open your desk
+          </Link>
+        </div>
+        <footer>
+          <Logo />
+          <p>
+            Open source under the MIT licence. <a href={REPO}>Read the code</a>
+          </p>
+        </footer>
+      </section>
     </div>
   );
 }
+
+const Terms = ({ of }: { of: string[][] }) => (
+  <dl className="lines">
+    {of.map(([name, text]) => (
+      <div key={name}>
+        <dt>{name}</dt>
+        <dd>{text}</dd>
+      </div>
+    ))}
+  </dl>
+);

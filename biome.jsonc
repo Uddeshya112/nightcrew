@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/.next",
+      "!**/dist",
+      "!**/test-results",
+      "!**/public",
+      "!**/*.svg",
+      "!package-lock.json",
+      "!**/next-env.d.ts"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "css": { "formatter": { "quoteStyle": "single" } },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // Array access is checked by TypeScript (noUncheckedIndexedAccess), and “!” says it was thought about.
+        "noNonNullAssertion": "off",
+        "useImportType": "error",
+        // Parts are styled in place, next to what they belong to, and not by growing specificity.
+        "noDescendingSpecificity": "off"
+      },
+      // The lists here never reorder.
+      "suspicious": { "noArrayIndexKey": "off" },
+      // Pictures are blobs from the visitor's own device or small thumbnails that YouTube already resized.
+      "performance": { "noImgElement": "off" },
+      "a11y": {
+        // role="group" on a set of toggles is right where a fieldset would be wrong.
+        "useSemanticElements": "off",
+        // A field that has just replaced the button you pressed should have the focus.
+        "noAutofocus": "off"
+      }
+    }
+  }
+}
