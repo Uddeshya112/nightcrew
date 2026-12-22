@@ -129,4 +129,3 @@ create function nightcrew.work_due() returns boolean language sql stable set sea
       where p.daily_on and extract(hour from now() at time zone p.zone) >= p.hour and (c.last_daily is null or c.last_daily < (now() at time zone p.zone)::date)
     )
 $$;
-grant execute on function nightcrew.work_due() to nightcrew_app;
