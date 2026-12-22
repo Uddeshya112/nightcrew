@@ -1,0 +1,12 @@
+{
+  "name": "@nightcrew/companion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node --experimental-strip-types src/main.ts"
+  },
+  "dependencies": { "@nightcrew/core": "*" },
+  "devDependencies": { "esbuild": "^0.28.2", "fflate": "^0.8.2" }
+}
