@@ -32,7 +32,13 @@ test.afterAll(async () => {
   await sql.end();
   expect(problems).toEqual([]);
 });
-const idle = () => expect.poll(async () => (await sql`select 1 from jobs where status in ('waiting', 'running')`).length, { timeout: 60_000 }).toBe(0);
+/** Does something that queues a job, then waits until one more job has ended and nothing is left to do. */
+async function untilDone(start: () => Promise<unknown>, timeout = 60_000) {
+  const ended = async () => (await sql`select count(*)::int as n from jobs where status in ('done', 'failed')`)[0]!.n as number;
+  const before = await ended();
+  await start();
+  await expect.poll(async () => (await ended()) > before && !(await sql`select 1 from jobs where status in ('waiting', 'running')`).length, { timeout }).toBe(true);
+}
 
 test('visitors see the landing page and demo, never the desk', async ({ request }) => {
   await page.goto('/');
@@ -85,9 +91,8 @@ test('keys are stored encrypted and never sent back', async () => {
 test('a forged Google answer is refused, a real one connects the channel', async () => {
   await page.goto('/api/youtube/callback?code=abc&state=forged');
   await expect(page.getByText('This connection attempt has expired')).toBeVisible();
-  await page.getByRole('button', { name: 'Connect channel' }).click();
+  await untilDone(() => page.getByRole('button', { name: 'Connect channel' }).click());
   await expect(page.getByText('1 connected')).toBeVisible();
-  await idle();
   await page.goto('/desk/channel');
   await expect(page.getByRole('heading', { name: 'Kaali Test' })).toBeVisible();
   await expect(page.locator('.tile').first()).toContainText('560');
@@ -106,9 +111,10 @@ test('the shift reads, researches and leaves ideas with real evidence', async ()
   await page.getByLabel('Channel handle or link').fill('https://www.youtube.com/@rival');
   await page.getByRole('button', { name: 'Add' }).click();
   await expect(page.getByText('Watching Rival a')).toBeVisible();
-  await page.getByRole('button', { name: 'Run tonight’s shift' }).click();
-  await expect(page.locator('.windows [data-lit="true"]')).toHaveCount(1);
-  await idle();
+  await untilDone(async () => {
+    await page.getByRole('button', { name: 'Run tonight’s shift' }).click();
+    await expect(page.locator('.windows [data-lit="true"]')).toHaveCount(1);
+  });
   await page.goto('/desk/research');
   await expect(page.locator('.finds > li > b')).toHaveText(['8x', '6x']);
   await page.getByText('What made it work').first().click();
@@ -121,8 +127,7 @@ test('the shift reads, researches and leaves ideas with real evidence', async ()
 });
 
 test('approving writes a checked pack, changes and rejections are remembered', async () => {
-  await page.locator('.card', { hasText: 'Idea 3 <script>' }).getByRole('button', { name: 'Approve' }).click();
-  await idle();
+  await untilDone(() => page.locator('.card', { hasText: 'Idea 3 <script>' }).getByRole('button', { name: 'Approve' }).click());
   const ready = page.locator('.card', { hasText: 'Marshal flagged 1' });
   await expect(ready).toBeVisible({ timeout: 15_000 });
   await ready.getByRole('button', { name: 'Open' }).click();
@@ -132,8 +137,7 @@ test('approving writes a checked pack, changes and rejections are remembered', a
   await expect(page.getByText('A good title')).toBeVisible();
   await page.getByRole('tab', { name: 'Checks' }).click();
   await page.getByLabel('What should change').fill('Shorten scene 3');
-  await page.getByRole('button', { name: 'Rewrite' }).click();
-  await idle();
+  await untilDone(() => page.getByRole('button', { name: 'Rewrite' }).click());
   await page.locator('.card', { hasText: 'Idea 1' }).getByRole('button', { name: 'Reject' }).click();
   await page.locator('dialog textarea').fill('Too common');
   await page.locator('dialog').getByRole('button', { name: 'Reject' }).click();
@@ -154,8 +158,7 @@ test('an uploaded video shows its result', async () => {
 
 test('comments are drafted, and hostile names stay text', async () => {
   await page.goto('/desk/inbox');
-  await page.getByRole('button', { name: 'Read new comments' }).click();
-  await idle();
+  await untilDone(() => page.getByRole('button', { name: 'Read new comments' }).click());
   await expect(page.getByText('Thank you!')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('<img src=x').first()).toBeVisible();
 });
@@ -163,8 +166,7 @@ test('comments are drafted, and hostile names stay text', async () => {
 test('running out of allowance is explained and loses nothing', async () => {
   await fake('no-gemini');
   await page.goto('/desk');
-  await page.getByRole('button', { name: 'Approve' }).first().click();
-  await idle();
+  await untilDone(() => page.getByRole('button', { name: 'Approve' }).first().click());
   await expect(page.locator('.card', { hasText: 'Gemini’s free allowance is used up' })).toBeVisible({ timeout: 15_000 });
   await fake('quota');
   await page.goto('/desk/channel');
@@ -182,9 +184,10 @@ test('the hourly call starts each channel once a day', async ({ request }) => {
   await sql`update channels set last_daily = null`;
   await sql`update settings set value = value || '{"dailyHour": 0}' where key = 'preferences'`;
   const call = async () => (await (await request.post('/api/cron', { headers: { authorization: `Bearer ${TEST_ENV.CRON_SECRET}` } })).json()) as object;
-  expect(await call()).toEqual({ started: 1 });
-  expect(await call()).toEqual({ started: 0 });
-  await idle();
+  await untilDone(async () => {
+    expect(await call()).toEqual({ started: 1 });
+    expect(await call()).toEqual({ started: 0 });
+  });
 });
 
 test('the paired PC writes with Claude Code and cuts captioned Shorts', async ({ request }) => {
@@ -208,8 +211,7 @@ test('the paired PC writes with Claude Code and cuts captioned Shorts', async ({
 
   await page.goto('/desk/shorts');
   await expect(async () => { await page.reload(); await expect(page.getByText('my film (1).mp4')).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'Cut' }).click();
-  await expect.poll(async () => (await sql`select 1 from jobs where status in ('waiting', 'running')`).length, { timeout: 180_000 }).toBe(0);
+  await untilDone(() => page.getByRole('button', { name: 'Cut' }).click(), 180_000);
   expect(await sql`select step, error from jobs where kind = 'clips' and status = 'failed'`).toHaveLength(0);
   await page.goto('/desk/shorts');
   await expect(page.locator('.clips .card')).toHaveCount(2);
