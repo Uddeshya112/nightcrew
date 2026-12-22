@@ -1,0 +1,8 @@
+#!/usr/bin/env -S node --experimental-strip-types --no-warnings
+// Stands in for Claude Code: checks how it is called, then answers like the real `claude -p --output-format json`.
+import { readFileSync } from 'node:fs';
+import { answer } from '../fakes.ts';
+const args = process.argv.slice(2);
+if (args[args.indexOf('--tools') + 1] !== '' || !args.includes('--strict-mcp-config')) process.exit(2);
+const prompt = readFileSync(0, 'utf8');
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: `Here it is:\n${JSON.stringify(answer(prompt))}` }));
