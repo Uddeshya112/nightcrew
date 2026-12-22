@@ -1,0 +1,31 @@
+{
+  "name": "nightcrew",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @nightcrew/web",
+    "build": "npm run build -w @nightcrew/companion && npm run build -w @nightcrew/web",
+    "start": "npm run start -w @nightcrew/web",
+    "migrate": "node scripts/migrate.mjs",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/companion --noEmit && tsc -p apps/web --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.15.0",
+    "postgres": "^3.4.11",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
