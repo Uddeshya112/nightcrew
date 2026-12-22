@@ -79,8 +79,8 @@ function Frame({ page, children }: { page: Page; children: React.ReactNode }) {
 function useLive(ws: Workspace): JobView[] {
   const router = useRouter();
   const [jobs, setJobs] = useState(ws.jobs);
-  const stamp = useRef<string>(undefined);
-  useEffect(() => setJobs(ws.jobs), [ws.jobs]);
+  const shown = useRef(ws.stamp);
+  useEffect(() => { setJobs(ws.jobs); shown.current = ws.stamp; }, [ws.jobs, ws.stamp]);
   const active = jobs.some((j) => j.status === 'running' || j.status === 'waiting');
   useEffect(() => {
     if (ws.demo) return;
@@ -92,8 +92,7 @@ function useLive(ws: Workspace): JobView[] {
           if (r.ok && !stop) {
             const live = (await r.json()) as { jobs: JobView[]; stamp: string };
             setJobs(live.jobs);
-            if (stamp.current !== undefined && stamp.current !== live.stamp) router.refresh();
-            stamp.current = live.stamp;
+            if (shown.current !== live.stamp) router.refresh();
           }
         } catch { /* offline for a moment, try again next time */ }
       }

@@ -3,6 +3,8 @@ import type { Check, ClipPlan, CompanionInfo, CrewId, CurvePoint, DayRow, Drop, 
 /** Everything the desk shows. The live app fills it from the database, the public demo from a file. */
 export interface Workspace {
   demo: boolean;
+  /** Compared with /api/live to notice that the page is out of date. */
+  stamp: string;
   channels: { id: string; title: string; thumb: string | null }[];
   channel: Channel | null;
   report: (Omit<Report, 'ideas'> & { day: string; brain: string }) | null;

@@ -79,6 +79,7 @@ export function demoWorkspace(now = new Date()): Workspace {
 
   return {
     demo: true,
+    stamp: 'demo',
     channels: [{ id: 'demo', title: 'Lantern Tales', thumb: null }],
     channel: {
       id: 'demo', title: 'Lantern Tales', profile: PROFILE, syncedAt: new Date(now.getTime() - 3 * 3_600_000).toISOString(),

@@ -2,7 +2,7 @@
 -- One call an hour also keeps free projects from being paused, while letting a free web service sleep in between.
 -- Run once, after replacing the two values. The secret is kept in Supabase Vault, not in the job.
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;
 select vault.create_secret('https://YOUR-APP.onrender.com/api/cron', 'nightcrew_cron_url');
 select vault.create_secret('YOUR_CRON_SECRET', 'nightcrew_cron_secret');
 select cron.schedule('nightcrew-hourly', '7 * * * *', $$

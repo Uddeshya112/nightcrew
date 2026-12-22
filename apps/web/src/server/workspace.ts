@@ -26,11 +26,13 @@ export async function loadWorkspace(): Promise<Workspace> {
     sql<{ id: string; title: string; thumb: string | null }[]>`select id, title, thumb from channels order by title`,
   ]);
   const base: Workspace = {
-    demo: false, channels: [...channels], channel: null, report: null, items: [], videos: [], finds: [], rivals: [], lessons: [], comments: [], jobs: [], approvals: 0,
+    demo: false, stamp: 'none', channels: [...channels], channel: null, report: null, items: [], videos: [], finds: [], rivals: [], lessons: [], comments: [], jobs: [], approvals: 0,
     companions: pcs.map((c) => ({ ...c, lastSeen: iso(c.lastSeen) })),
     setup: { secrets, redirectUri: redirectUri(), publicUrl: env().PUBLIC_URL, brain: prefs.brain, dailyOn: prefs.dailyOn, dailyHour: prefs.dailyHour, timeZone: prefs.timeZone },
   };
   if (!id) return base;
+  // Taken before the data, so a change in between shows up as a newer stamp and not as a missed one.
+  const stamp = await loadStamp(id);
 
   const [c, [synced], [report], items, videos, finds, rivals, lessons, comments, jobs, approvals] = await Promise.all([
     loadChannel(id),
@@ -53,6 +55,7 @@ export async function loadWorkspace(): Promise<Workspace> {
   const byId = new Map(videos.map((v) => [v.id, v]));
   return {
     ...base,
+    stamp,
     channel: { ...c, syncedAt: iso(synced?.at ?? null) },
     report: report ? { ...report.data, day: report.day } : null,
     items: items.map((i) => {
@@ -67,6 +70,13 @@ export async function loadWorkspace(): Promise<Workspace> {
     jobs,
     approvals,
   };
+}
+
+/** Changes whenever something the desk shows has changed. */
+export async function loadStamp(channelId: string): Promise<string> {
+  const [s] = await db()<{ stamp: string }[]>`select concat_ws(':', (select max(updated_at) from items where channel_id = ${channelId}), (select count(*) from items where channel_id = ${channelId} and status <> 'rejected'),
+    (select max(finished_at) from jobs where channel_id = ${channelId}), (select string_agg(id::text, ',') from companions where last_seen > now() - interval '60 seconds')) as stamp`;
+  return s!.stamp;
 }
 
 /** Active jobs, plus the last one that finished so a failure stays visible. */
