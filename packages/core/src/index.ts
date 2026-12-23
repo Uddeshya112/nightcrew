@@ -2,6 +2,7 @@ export * from './analysis.ts';
 export * from './briefing.ts';
 export * from './captions.ts';
 export * from './clips.ts';
+export * from './craft.ts';
 export * from './crew.ts';
 export * from './feed.ts';
 export * from './files.ts';

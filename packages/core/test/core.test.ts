@@ -191,3 +191,12 @@ describe('watching videos', () => {
     expect(core.studyGap(900)).toBe(27);
   });
 });
+
+describe('the horror craft', () => {
+  const ask = (about: string) =>
+    core.scriptPrompt({ about, idea: { title: 't', story: 's', hook: '' }, minutes: 5, mine: '' });
+  it('is given to horror channels and nobody else', () => {
+    expect(ask('Niche: Hindi horror animation')).toContain('Cold open');
+    expect(ask('Niche: cooking at home')).not.toContain('Cold open');
+  });
+});
