@@ -45,8 +45,9 @@ export async function about(
   c: LoadedChannel,
   task: string,
   stage?: Stage,
+  exceptItem?: number,
 ): Promise<{ text: string; memories: Memory[] }> {
-  const memories = await recallFor(c.id, task);
+  const memories = await recallFor(c.id, task, exceptItem);
   const skills = stage
     ? AGENTS.filter((a) => a.stage === stage && c.profile.skills.includes(a.id)).flatMap((a) => a.rules)
     : [];
