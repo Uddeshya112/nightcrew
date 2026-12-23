@@ -145,7 +145,7 @@ export function answer(prompt: string): object {
   if (prompt.includes('Study this video'))
     return { hook: 'Door opens by itself', structure: 's', style: 's', why: 'w', demand: 'd', avoid: 'a' };
   if (prompt.includes('Three ideas')) {
-    const find = /- \[(\w{11})\]/.exec(prompt.split('beating their own channel')[1] ?? '')?.[1];
+    const find = /- \[(\w{11})\]/.exec(prompt.split('Videos from this niche')[1] ?? '')?.[1];
     const memory = /- \[(m\d+)\]/.exec(prompt)?.[1];
     return {
       headline: 'Openings are slow',

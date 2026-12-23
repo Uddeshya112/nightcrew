@@ -62,15 +62,8 @@ export function SetupSteps() {
   const [later, setLater] = useState(false);
   const c = ws.channel;
   if (!c || later) return null;
-  const brain = ws.setup.secrets.gemini_key || ws.companions.some((p) => p.info?.claude);
+  const brain = ws.setup.secrets.gemini_key || ws.companions.some((p) => p.info?.claude || p.info?.local);
   const steps = [
-    {
-      done: brain,
-      title: 'Give the crew a brain',
-      text: 'A free Gemini key takes a minute. Until then you get reports from the numbers, but no ideas or scripts.',
-      href: `${base}/settings#gemini`,
-      button: 'Add a key',
-    },
     {
       done: ws.rivals.length >= 3,
       title: 'Choose channels to learn from',
@@ -89,13 +82,14 @@ export function SetupSteps() {
       done: c.stats.source === 'owner',
       optional: true,
       title: 'See where viewers leave',
-      text: 'Only you may see retention and click rate, so this needs your YouTube sign-in. It takes about ten minutes, once.',
+      text: 'Sign in once, read-only, to see retention and click rate.',
       href: `${base}/settings#youtube`,
       button: 'Connect YouTube',
+      hidden: !(ws.setup.secrets.google_client_id && ws.setup.secrets.google_client_secret),
     },
-  ];
+  ].filter((s) => !s.hidden);
   const open = steps.filter((s) => !s.done);
-  if (!open.length || (open.every((s) => s.optional) && ws.items.length)) return null;
+  if (brain && (!open.length || (open.every((s) => s.optional) && ws.items.length))) return null;
   const next = open[0]!;
   return (
     <section className="surface setup">
@@ -107,6 +101,12 @@ export function SetupSteps() {
           Not now
         </button>
       </div>
+      {!brain && (
+        <p className="quiet small">
+          Ideas and scripts are not switched on for this desk yet.{' '}
+          <Link href={`${base}/settings?advanced=1#gemini`}>Owner setup</Link>
+        </p>
+      )}
       <ol className="lines">
         {steps.map((s) => (
           <li key={s.title} data-done={s.done}>
@@ -118,7 +118,7 @@ export function SetupSteps() {
               {!s.done && <p className="quiet small">{s.text}</p>}
             </div>
             {!s.done &&
-              (s === steps[1] && brain ? (
+              (s === steps[0] && brain ? (
                 <button
                   type="button"
                   className={s === next ? 'primary' : ''}

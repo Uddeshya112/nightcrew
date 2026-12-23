@@ -120,7 +120,7 @@ export async function mine(channelId: string, limit = 12): Promise<string> {
   );
 }
 
-export async function finds(channelId: string, limit = 20): Promise<string> {
+export async function finds(channelId: string, limit = 60, full = false): Promise<string> {
   const rows = await db()<
     {
       id: string;
@@ -133,6 +133,6 @@ export async function finds(channelId: string, limit = 20): Promise<string> {
       notes: StudyNotes | null;
     }[]
   >`
-    select id, title, rival as channel, duration, short, views, ratio, notes from finds where channel_id = ${channelId} order by ratio desc limit ${limit}`;
-  return describeFinds(rows);
+    select id, title, rival as channel, duration, short, views, ratio, notes from finds where channel_id = ${channelId} order by (notes is not null) desc, ratio desc limit ${limit}`;
+  return describeFinds(rows, full);
 }

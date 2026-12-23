@@ -5,8 +5,11 @@ import {
   type Outlier,
   outlier,
   pace,
+  STUDY_LONG,
+  STUDY_SHORTS,
   StudyNotes,
   Suggestions,
+  studyGap,
   studyPrompt,
   suggestChannelsPrompt,
   type Usual,
@@ -14,6 +17,7 @@ import {
   type VideoFacts,
 } from '@nightcrew/core';
 import { db, json } from '../db.ts';
+import { env } from '../env.ts';
 import { LimitReached, messageOf, UserError } from '../errors.ts';
 import { watch } from '../gemini.ts';
 import type { Step } from '../queue.ts';
@@ -43,10 +47,11 @@ async function baseline(as: string, rivalId: string): Promise<Baseline> {
   return data;
 }
 
-/** Videos doing far better than their own channel usually does, from chosen rivals and a niche search. */
+/** Videos doing at least as well as their own channel usually does, from chosen rivals and a niche search. */
 export async function searchNiche(channelId: string, step: Step): Promise<void> {
   const { profile, stats } = await loadChannel(channelId);
-  const words = profile.keywords
+  // With no search words of its own, the niche is what to search for.
+  const words = (profile.keywords || profile.niche)
     .split(',')
     .map((w) => w.trim())
     .filter(Boolean)
@@ -88,7 +93,7 @@ export async function searchNiche(channelId: string, step: Step): Promise<void> 
   }
   const checked = new Set<string>();
   for (const video of [...strangers.values()].sort((a, b) => b.views - a.views)) {
-    if (!checked.has(video.channelId) && checked.size >= 12) continue;
+    if (!checked.has(video.channelId) && checked.size >= 30) continue;
     checked.add(video.channelId);
     await tolerate(
       async () => void seen.set(video.id, { video, usual: (await baseline(channelId, video.channelId)).usual }),
@@ -97,9 +102,9 @@ export async function searchNiche(channelId: string, step: Step): Promise<void> 
 
   const measured = [...seen.values()].flatMap(({ video, usual }) => outlier(video, usual) ?? []);
   const keep: Outlier[] = measured
-    .filter((v) => v.ratio >= 1.5)
+    .filter((v) => v.ratio >= 1)
     .sort((a, b) => b.ratio - a.ratio)
-    .slice(0, 40);
+    .slice(0, 150);
   await db()`delete from finds where channel_id = ${channelId} and at < now() - interval '45 days'`;
   const climbing = await paces([...new Set(keep.map((v) => v.channelId))]);
   for (const v of keep) {
@@ -107,7 +112,8 @@ export async function searchNiche(channelId: string, step: Step): Promise<void> 
       values (${channelId}, ${v.id}, ${v.channelId}, ${v.channelTitle}, ${v.title}, ${v.views}, ${v.usual}, ${v.ratio}, ${v.publishedAt}, ${v.duration}, ${v.short ?? null}, ${climbing.get(v.id) ?? null})
       on conflict (channel_id, id) do update set title = excluded.title, views = excluded.views, usual = excluded.usual, ratio = excluded.ratio, short = coalesce(excluded.short, finds.short), pace = excluded.pace, at = now()`;
   }
-  await step(`${keep.length} ${keep.length === 1 ? 'video beats' : 'videos beat'} their channel’s usual`);
+  const beat = keep.filter((v) => v.ratio >= 1.5).length;
+  await step(`${beat} ${beat === 1 ? 'video beats' : 'videos beat'} their channel’s usual`);
   const { timeZone } = await preferences();
   await db()`update channels set stats = ${json({ ...stats, bestTimes: bestTimes(measured, timeZone) })} where id = ${channelId}`;
 }
@@ -159,20 +165,34 @@ export async function suggestChannels(channelId: string, step: Step): Promise<vo
   if (!added) throw new UserError('None of the suggested channels could be confirmed. Add one yourself and try again.');
 }
 
-/** Gemini watches the strongest unseen finds. Stops quietly once the free allowance is gone. */
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Gemini watches the strongest unseen finds, long and short. Stops once the free allowance is gone. */
 export async function studyFinds(channelId: string, step: Step): Promise<void> {
   if (!(await savedSecrets()).gemini_key) return;
   const { profile } = await loadChannel(channelId);
-  const rows = await db()<{ id: string; title: string; ratio: number }[]>`
-    select id, title, ratio from finds where channel_id = ${channelId} and notes is null and (duration = 0 or duration between 5 and 1500) order by ratio desc limit ${profile.watch}`;
-  for (const f of rows) {
-    await step(`Watching “${f.title.slice(0, 80)}”`);
+  const unseen = (short: boolean, limit: number) => db()<
+    { id: string; title: string; ratio: number; duration: number }[]
+  >`select id, title, ratio, duration from finds where channel_id = ${channelId} and notes is null
+      and coalesce(short, duration between 1 and 180) = ${short} and (duration = 0 or duration between 5 and 1500)
+      order by ratio desc limit ${limit}`;
+  const rows = [...(await unseen(false, STUDY_LONG)), ...(await unseen(true, STUDY_SHORTS))];
+  // Only the real service has a limit per minute to stay under.
+  const paced = env().GEMINI_API.startsWith('https:');
+  let next = 0;
+  let failed = 0;
+  for (const [i, f] of rows.entries()) {
+    if (paced) await pause(Math.max(0, next - Date.now()));
+    next = Date.now() + studyGap(f.duration) * 1000;
+    await step(`Watching ${i + 1} of ${rows.length}: “${f.title.slice(0, 80)}”`);
     try {
-      const notes = await watch(f.id, studyPrompt(profile.niche, profile.language, f.ratio), StudyNotes);
+      const notes = await watch(f.id, studyPrompt(profile.niche, profile.language, f.ratio), StudyNotes, 'watch');
       await db()`update finds set notes = ${json(notes)} where channel_id = ${channelId} and id = ${f.id}`;
+      failed = 0;
     } catch (e) {
       await step.skip(messageOf(e));
-      if (e instanceof LimitReached) return;
+      // One video that cannot be watched is nothing. Several in a row means the service itself is not answering.
+      if (e instanceof LimitReached || ++failed === 5) return;
     }
   }
 }

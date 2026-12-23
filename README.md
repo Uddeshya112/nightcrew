@@ -67,7 +67,7 @@ flowchart LR
   comp -- polls for work --> desk
 ```
 
-Claude Code writes when your PC is on. Gemini takes over when it is off. The companion only makes outgoing requests, so no port is opened on your machine and your footage stays there.
+Claude Code writes when your PC is on. Gemini takes over when it is off. With [Ollama](https://ollama.com) on the PC, a local model catches whatever the others cannot (`NIGHTCREW_MODEL` picks one). The companion only makes outgoing requests, so no port is opened on your machine and your footage stays there.
 
 ## Parts worth reading
 

@@ -36,7 +36,6 @@ const PROFILE: Profile = {
   language: 'English',
   region: 'US',
   mix: 'both',
-  watch: 3,
   autopilot: false,
   cadence: { ...DEFAULT_CADENCE, short: { days: [2, 5], time: '18:00' } },
   skills: ['dialogue', 'originality', 'policy', 'thumbnail'],
@@ -721,7 +720,6 @@ export function demoWorkspace(now = new Date()): Workspace {
     ],
     runs,
     usage: [{ model: 'gemini-3.8-flash', calls: 14, spent: false }],
-    approvals: 6,
     companions: [
       {
         id: 1,

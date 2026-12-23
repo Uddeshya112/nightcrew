@@ -22,7 +22,7 @@ export function Shorts() {
       {!pc && (
         <p className="notice">
           <span>Your PC is not connected right now.</span>
-          <Link className="button small" href={`${base}/settings#pc`}>
+          <Link className="button small" href={`${base}/settings?advanced=1#pc`}>
             Connect it
           </Link>
         </p>

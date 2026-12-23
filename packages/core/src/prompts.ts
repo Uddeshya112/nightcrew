@@ -101,14 +101,17 @@ export function describeMine(videos: MyVideo[]): string {
     .join('\n');
 }
 
-export function describeFinds(finds: Find[]): string {
+export function describeFinds(finds: Find[], full = false): string {
   if (!finds.length) return '- none found yet';
   return finds
     .map(
       (f) =>
         `- [${f.id}] "${f.title}" by ${f.channel} (${isShort(f) ? 'Short' : 'long'}${f.duration ? `, ${clock(f.duration)}` : ''}): ${f.views} views, ${f.ratio}x that channel's usual` +
         (f.notes
-          ? `\n  hook: ${f.notes.hook}\n  why it worked: ${f.notes.why}\n  viewers want: ${f.notes.demand}`
+          ? `\n  hook: ${f.notes.hook}\n  why it worked: ${f.notes.why}\n  viewers want: ${f.notes.demand}` +
+            (full
+              ? `\n  structure: ${f.notes.structure}\n  style: ${f.notes.style}\n  would be copying: ${f.notes.avoid}`
+              : '')
           : ''),
     )
     .join('\n');
@@ -146,7 +149,7 @@ My recent videos:
 ${data(p.mine)}
 Last 28 days against the 28 before: ${p.windows}
 
-Videos beating their own channel's usual in this niche:
+Videos from this niche (each says how it did against its own channel's usual):
 ${data(p.finds)}
 
 Ideas already on my board, do not repeat or lightly reword them: ${p.existing.join('; ') || 'none'}
@@ -166,6 +169,7 @@ export function scriptPrompt(p: {
   idea: Pick<Idea, 'title' | 'story' | 'hook'>;
   minutes: number;
   mine: string;
+  studied?: string;
   note?: string;
   previous?: Scene[];
 }): string {
@@ -178,9 +182,12 @@ Opening: ${p.idea.hook || 'yours to choose'}
 Length: about ${p.minutes} minutes when spoken (${Math.round(p.minutes * WORDS_PER_MINUTE)} words).
 Lessons from my own viewer data:
 ${data(p.mine)}
-${p.note ? `The creator asked for this change: ${p.note}\n${p.previous ? `Previous version, keep what still works:\n${data(scriptText(p.previous))}\n` : ''}` : ''}
+${p.studied ? `What the strongest videos in this niche do (learn how they hold people, never their story):\n${data(p.studied)}\n` : ''}${p.note ? `The creator asked for this change: ${p.note}\n${p.previous ? `Previous version, keep what still works:\n${data(scriptText(p.previous))}\n` : ''}` : ''}
 The first two lines must create a question the viewer needs answered. No greeting and no "welcome to my channel". Something must change (a new fact, danger or doubt) at least every 30-40 seconds, and the places where my viewers usually leave need an extra pull. A twist must be fair: planted early, surprising later. The story must be original.
-JSON: {"title":"...","scenes":[{"label":"2-4 word name of the scene that gives nothing away","voice":"exact words to speak","visual":"what is on screen: place, character by name, action, camera, light","sound":"sound effect or silence"}],"characters":[{"name":"...","look":"fixed appearance, precise enough to draw the same way every time"}],"twist":"...","used":["m numbers of the memories you followed"]}`;
+Before writing, work out what the studied videos do in their first 10 seconds, how they raise questions and when they answer them, and use the strongest of those methods in your own way.
+Hold the viewer to the last line: open the next question before closing the last one, cut every line that neither adds news nor tension, speak in short sentences people say aloud, and pay off what the opening promised.
+Every scene must be ready to produce: the visual names the shot size, camera movement and light; the sound names each effect or music change and the moment it happens; the delivery says tone, speed and where to pause.
+JSON: {"title":"...","scenes":[{"label":"2-4 word name of the scene that gives nothing away","voice":"exact words to speak","visual":"what is on screen: place, character by name, action, camera, light","sound":"sound effects and music with their moment, or silence","delivery":"how to speak it: tone, speed, pauses"}],"characters":[{"name":"...","look":"fixed appearance, precise enough to draw the same way every time"}],"twist":"...","used":["m numbers of the memories you followed"]}`;
 }
 
 export const packagePrompt = (about: string, scenes: Scene[], finds: string) => `${about}
@@ -189,7 +196,7 @@ Prepare the upload package for this finished script.
 ${data(scriptText(scenes))}
 Titles doing well in this niche, for style only, never reuse them:
 ${data(finds)}
-JSON, in the output language unless noted: {"titles":[3 different titles, each under 70 characters, true to the video, no shouting],"description":"first two lines must sell the video, then a short summary, then 3 hashtags","tags":[12-18 search terms people really type],"thumbnails":[3 of {"text":"2-4 words on the image that the title does not already say","idea":"one clear focal point, expression, light","prompt":"full image prompt in English, 16:9, no text in the image"}],"pinned":"a first comment that invites replies"}`;
+JSON, in the output language unless noted: {"titles":[3 different titles, each under 70 characters, true to the video, no shouting: the first built on what people type into search, with those words at the start; the second on an open question; the third on the strongest feeling or danger],"description":"first two lines must sell the video and contain the main search words, then a short summary using related words naturally, then 3 hashtags","tags":[12-18 search terms people really type, from the exact topic to the wider niche, in the spellings and scripts they use],"thumbnails":[3 clearly different designs of {"text":"2-4 words on the image that the title does not already say","idea":"one clear focal point, expression, light, strong contrast, readable at the size of a phone list","prompt":"full image prompt in English, 16:9, no text in the image"}],"pinned":"a first comment that invites replies"}`;
 
 export const checkPrompt = (about: string, scenes: Scene[], titles: string[], finds: string) => `${about}
 

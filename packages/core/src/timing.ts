@@ -11,6 +11,7 @@ export interface Shot {
   voice: string;
   visual: string;
   sound: string;
+  delivery?: string;
 }
 export interface Caption {
   from: number;
@@ -38,6 +39,7 @@ export function shotsOf(scenes: Scene[], seconds?: number | null): Shot[] {
       voice: s.voice,
       visual: s.visual,
       sound: s.sound,
+      ...(s.delivery && { delivery: s.delivery }),
     };
   });
 }

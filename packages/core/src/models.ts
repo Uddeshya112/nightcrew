@@ -31,6 +31,27 @@ export function flashModels(models: ModelInfo[]): string[] {
   );
   return [full[0], full[1], lite[0], full[2]].filter((m): m is string => Boolean(m));
 }
+/**
+ * The models to watch videos with. The light ones have a far larger free allowance, which leaves the better
+ * models for the ideas and scripts. The others are used only by a key that has no light model.
+ */
+export function watchModels(models: ModelInfo[]): string[] {
+  const lite = matching(models, /^models\/(gemini-(\d+)(?:\.(\d+))?-flash-lite)$/, 'generateContent').map(
+    (m) => m.name,
+  );
+  return lite.length ? lite.slice(0, 2) : flashModels(models);
+}
+
+/** How many videos one run watches at most. */
+export const STUDY_SHORTS = 50;
+export const STUDY_LONG = 15;
+
+/**
+ * Seconds from the start of one video to the start of the next. The free allowance also counts words per
+ * minute, and a watched second is about a hundred of them, so long videos need more room.
+ */
+export const studyGap = (duration: number) => Math.max(5, Math.ceil((duration || 600) * 0.03));
+
 /** The newest stable model that turns text into numbers for comparing meaning. */
 export function embeddingModel(models: ModelInfo[]): string | undefined {
   return matching(models, /^models\/(gemini-embedding-(\d+)(?:\.(\d+))?)$/, 'embedContent')[0]?.name;

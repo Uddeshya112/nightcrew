@@ -24,14 +24,12 @@ import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { newPairingCode, onPc } from './companion.ts';
 import { about, finds, loadChannel, mine, voiceOf } from './crew/context.ts';
-import { approvalsInARow } from './crew/index.ts';
 import { db, json } from './db.ts';
 import { env } from './env.ts';
 import { messageOf, UserError } from './errors.ts';
 import { forgetModels, gemini, models } from './gemini.ts';
 import { canEdit, forgetStory, happened, remember, undoChange } from './memory.ts';
 import { isOwner, leave } from './owner.ts';
-import { APPROVALS_NEEDED } from './profile.ts';
 import { enqueue, silent } from './queue.ts';
 import { preferences, SECRET_KEYS, savePreferences, saveSecret } from './settings.ts';
 import { think } from './think.ts';
@@ -510,7 +508,6 @@ const ProfileForm = z.object({
   language: z.enum(['Hindi', 'Hinglish', 'English']),
   region: z.string().regex(/^[A-Z]{2}$/, 'Use a two letter country code, like IN.'),
   mix: z.enum(['both', 'long', 'short']),
-  watch: z.coerce.number().int().min(0).max(10),
 });
 export async function saveProfile(form: z.input<typeof ProfileForm>) {
   return guarded(async () => {
@@ -544,8 +541,6 @@ export async function saveSkills(ids: string[]) {
 }
 export async function setAutopilot(on: boolean) {
   return guarded(async () => {
-    if (on && (await approvalsInARow(await channel())) < APPROVALS_NEEDED)
-      throw new UserError(`Autopilot opens after ${APPROVALS_NEEDED} approvals in a row.`);
     await saveInProfile({ autopilot: Boolean(on) });
   });
 }

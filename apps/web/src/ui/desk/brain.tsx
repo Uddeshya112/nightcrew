@@ -12,7 +12,6 @@ import {
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import * as actions from '@/server/actions.ts';
-import { APPROVALS_NEEDED } from '@/server/profile.ts';
 import { Icon } from '../kit/icon.tsx';
 import { Empty } from '../kit/parts.tsx';
 import { BrainMap } from './brain-map.tsx';
@@ -148,7 +147,6 @@ export function Brain() {
             )}
           </section>
           <TrackRecordPanel />
-          <Autopilot />
         </div>
       </div>
     </div>
@@ -323,42 +321,6 @@ function TrackRecordPanel() {
       ) : (
         <Empty>Each idea comes with a forecast. A week after you upload it, the result appears here next to it.</Empty>
       )}
-    </section>
-  );
-}
-
-function Autopilot() {
-  const { ws, run, busy } = useDesk();
-  const on = ws.channel!.profile.autopilot;
-  const n = Math.min(ws.approvals, APPROVALS_NEEDED);
-  return (
-    <section className="stack">
-      <h2>Autopilot</h2>
-      <p>
-        When it is on, the best idea of each night is written up without waiting for you.{' '}
-        <span className="quiet">Uploading stays yours.</span>
-      </p>
-      <div className="track" role="img" aria-label={`${n} of ${APPROVALS_NEEDED} approvals in a row`}>
-        {Array.from({ length: APPROVALS_NEEDED }, (_, i) => (
-          <i key={i} data-done={i < n} />
-        ))}
-      </div>
-      <div className="row between">
-        <span className="quiet small">
-          {on
-            ? 'On'
-            : n >= APPROVALS_NEEDED
-              ? 'Ready to switch on'
-              : `Opens after ${APPROVALS_NEEDED} approvals in a row. You are at ${n}.`}
-        </span>
-        <button
-          type="button"
-          disabled={busy || (!on && n < APPROVALS_NEEDED)}
-          onClick={() => run(() => actions.setAutopilot(!on))}
-        >
-          {on ? 'Turn off' : 'Turn on'}
-        </button>
-      </div>
     </section>
   );
 }

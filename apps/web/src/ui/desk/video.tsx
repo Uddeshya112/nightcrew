@@ -6,6 +6,7 @@ import {
   descriptionWithChapters,
   dueAt,
   imagePrompt,
+  oneFile,
   productionFiles,
   type Shot,
   STAGES,
@@ -546,21 +547,22 @@ function SlotPicker({ item: i }: { item: Item }) {
 function Files({ item: i }: { item: Item }) {
   const { ws, run, busy } = useDesk();
   const pc = ws.companions.find((c) => c.online);
-  const zip = () => {
-    const c = ws.channel!;
-    const files = productionFiles({
-      channel: { title: c.title, ...c.profile },
-      kind: i.kind === 'short' ? 'short' : 'long',
-      title: i.title,
-      pack: i.pack!,
-      voiceSeconds: i.voiceSeconds,
-    });
-    download(`${safeName(i.title)}.zip`, zipText(files), 'application/zip');
-  };
+  const input = () => ({
+    channel: { title: ws.channel!.title, ...ws.channel!.profile },
+    kind: i.kind === 'short' ? ('short' as const) : ('long' as const),
+    title: i.title,
+    pack: i.pack!,
+    voiceSeconds: i.voiceSeconds,
+  });
+  const single = () => download(`${safeName(i.title)}.md`, oneFile(input()), 'text/markdown;charset=utf-8');
+  const zip = () => download(`${safeName(i.title)}.zip`, zipText(productionFiles(input())), 'application/zip');
   return (
     <section className="stack close">
       <h2>Take it with you</h2>
-      <CopyButton className="primary" text={i.pack!.prompt} label="Copy the prompt for Claude" />
+      <button type="button" className="primary" onClick={single}>
+        <Icon name="file" size={17} /> Download one file
+      </button>
+      <CopyButton text={i.pack!.prompt} label="Copy the prompt for Claude" />
       <button type="button" onClick={zip}>
         <Icon name="file" size={17} /> Download all files
       </button>
@@ -570,7 +572,8 @@ function Files({ item: i }: { item: Item }) {
         </button>
       )}
       <p className="quiet small">
-        Script, voiceover, shot list, image prompts, captions and upload text, ready for any tool.
+        The one file holds voiceover, scenes, sound, thumbnail and upload text. Give it to an AI video tool or an
+        editor.
       </p>
     </section>
   );

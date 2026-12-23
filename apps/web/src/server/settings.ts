@@ -22,9 +22,13 @@ export async function savePreferences(change: Partial<Preferences>): Promise<voi
     on conflict (key) do update set value = settings.value || excluded.value, updated_at = now()`;
 }
 
+/** Set once on the server, so nobody using the desk ever has to see a key. A saved one wins. */
+const fromServer = (key: SecretKey): string | null =>
+  process.env[key === 'gemini_key' ? 'GEMINI_API_KEY' : key.toUpperCase()]?.trim() || null;
+
 export async function secret(key: SecretKey): Promise<string | null> {
   const [row] = await db()<{ secret: string | null }[]>`select secret from settings where key = ${key}`;
-  return row?.secret ? unseal(row.secret) : null;
+  return row?.secret ? unseal(row.secret) : fromServer(key);
 }
 export async function saveSecret(key: SecretKey, value: string): Promise<void> {
   await db()`insert into settings (key, secret) values (${key}, ${seal(value)})
@@ -34,5 +38,8 @@ export async function saveSecret(key: SecretKey, value: string): Promise<void> {
 export async function savedSecrets(): Promise<Record<SecretKey, boolean>> {
   const rows = await db()<{ key: string }[]>`select key from settings where secret is not null`;
   const have = new Set(rows.map((r) => r.key));
-  return Object.fromEntries(SECRET_KEYS.map((k) => [k, have.has(k)])) as Record<SecretKey, boolean>;
+  return Object.fromEntries(SECRET_KEYS.map((k) => [k, have.has(k) || Boolean(fromServer(k))])) as Record<
+    SecretKey,
+    boolean
+  >;
 }

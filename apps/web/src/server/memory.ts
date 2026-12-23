@@ -138,7 +138,7 @@ export async function noveltyOf(channelId: string, story: string, exceptItem?: n
   );
   const finds = await db()<
     { id: string; title: string; notes: { hook?: string; avoid?: string } | null }[]
-  >`select id, title, notes from finds where channel_id = ${channelId} order by at desc limit 60`;
+  >`select id, title, notes from finds where channel_id = ${channelId} order by (notes is not null) desc, at desc limit 150`;
   const known: Known[] = [
     ...stories.map(
       (m): Known => ({

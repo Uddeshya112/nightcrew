@@ -12,7 +12,6 @@ export const EMPTY_PROFILE: Profile = {
   language: 'Hindi',
   region: 'IN',
   mix: 'both',
-  watch: 3,
   autopilot: false,
   cadence: DEFAULT_CADENCE,
   skills: DEFAULT_SKILLS,
@@ -27,5 +26,3 @@ export const EMPTY_STATS: ChannelStats = {
   traffic: [],
   missing: [],
 };
-/** Autopilot opens after this many approvals in a row. */
-export const APPROVALS_NEEDED = 10;

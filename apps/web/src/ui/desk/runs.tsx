@@ -8,7 +8,7 @@ import { useDesk } from './context.tsx';
 const STATE = { waiting: 'Waiting', running: 'Running', done: 'Done', failed: 'Stopped' };
 
 /** Everything the crew did, step by step, including what it had to leave out and why. */
-export function Runs() {
+export function Runs({ advanced = false }: { advanced?: boolean }) {
   const { ws } = useDesk();
   const calls = ws.usage.reduce((n, u) => n + u.calls, 0);
   return (
@@ -17,27 +17,29 @@ export function Runs() {
         <h1>Runs</h1>
         <p className="quiet">What the crew did and when, including what it had to leave out.</p>
       </div>
-      <section className="stack close">
-        <h2>Free Gemini allowance today</h2>
-        {ws.usage.length ? (
-          <ul className="lines">
-            {ws.usage.map((u) => (
-              <li key={u.model} className="row between">
-                <span>{u.model}</span>
-                <span className={`figure ${u.spent ? 'bad' : 'quiet'}`}>
-                  {count(u.calls)} {u.calls === 1 ? 'request' : 'requests'}
-                  {u.spent && ', used up until tomorrow'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="quiet">Nothing used yet.</p>
-        )}
-        {calls > 0 && (
-          <p className="quiet small">When one model’s free allowance is used up, the crew goes on with the next.</p>
-        )}
-      </section>
+      {advanced && (
+        <section className="stack close">
+          <h2>Free Gemini allowance today</h2>
+          {ws.usage.length ? (
+            <ul className="lines">
+              {ws.usage.map((u) => (
+                <li key={u.model} className="row between">
+                  <span>{u.model}</span>
+                  <span className={`figure ${u.spent ? 'bad' : 'quiet'}`}>
+                    {count(u.calls)} {u.calls === 1 ? 'request' : 'requests'}
+                    {u.spent && ', used up until tomorrow'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="quiet">Nothing used yet.</p>
+          )}
+          {calls > 0 && (
+            <p className="quiet small">When one model’s free allowance is used up, the crew goes on with the next.</p>
+          )}
+        </section>
+      )}
       <section className="stack close">
         <h2>Lately</h2>
         <div className="runs">

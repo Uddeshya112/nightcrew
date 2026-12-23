@@ -126,7 +126,9 @@ function Report() {
           ? 'from the numbers alone'
           : r.brain === 'claude'
             ? 'by Claude on your PC'
-            : 'with Gemini'}
+            : r.brain === 'local'
+              ? 'by the model on your PC'
+              : 'with Gemini'}
       </p>
     </section>
   );

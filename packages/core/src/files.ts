@@ -59,6 +59,61 @@ export function descriptionWithChapters(
     : pack.description;
 }
 
+/** The whole video in one file: instructions for whoever makes it, a person or an AI tool, then every part. */
+export function oneFile({ channel, kind, title, pack, voiceSeconds }: FileInput): string {
+  const shots = shotsOf(pack.scenes, voiceSeconds);
+  const size = kind === 'short' ? '9:16, 1080x1920' : '16:9, 1920x1080';
+  const list = (xs: string[]) => xs.map((x) => `- ${x}`).join('\n') || '- None';
+  return `# ${title}
+
+## Instructions for the video maker
+Make this ${kind === 'short' ? 'YouTube Short' : 'long YouTube video'} for the channel "${channel.title}" from this file alone.
+- Format: ${size}, 30 fps, about ${clock(shots.at(-1)?.end ?? 0)}
+- Look: ${channel.style || 'illustrated 2D animation with cinematic lighting'}
+- Voice: ${channel.voice || 'the creator’s own recording, or a natural narrator'} in ${channel.language}. Speak the lines exactly as written.
+- Captions in ${channel.language}, large enough for a phone
+- Keep every character looking the same in every scene
+- Follow the scenes in order, with their visuals, sounds and delivery
+${channel.rules ? `- Creator’s rules:\n${channel.rules}\n` : ''}- If you cannot do a step (voice, pictures, editing, export), say which one, and do the rest.
+
+## Characters
+${list(pack.characters.map((c) => `**${c.name}**: ${c.look}`))}
+
+## Voiceover
+${pack.scenes.map((s) => s.voice.trim()).join('\n\n')}
+
+## Scene by scene
+${shots
+  .map(
+    (s) => `### ${s.n}. ${s.label} (${clock(s.start)} to ${clock(s.end)})
+Voice: ${s.voice}
+Delivery: ${s.delivery || 'natural'}
+Visual: ${s.visual || 'open'}
+Sound: ${s.sound || 'none'}
+Image prompt: ${imagePrompt(s, pack, channel, kind)}`,
+  )
+  .join('\n\n')}
+
+## Thumbnail
+${list(pack.thumbnails.map((t) => `Words: ${t.text || 'none'}. ${t.idea}. Image prompt: ${t.prompt}`))}
+
+## Titles
+${list(pack.titles)}
+
+## Description
+${descriptionWithChapters(pack, shots, kind)}
+
+## Tags
+${pack.tags.join(', ')}
+
+## Pinned comment
+${pack.pinned}
+
+## Check before publishing
+${list(pack.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.note}`))}
+`;
+}
+
 /** Everything needed to make and publish one video, as plain files any tool can open. */
 export function productionFiles({ channel, kind, title, pack, voiceSeconds }: FileInput): Record<string, string> {
   const shots = shotsOf(pack.scenes, voiceSeconds);

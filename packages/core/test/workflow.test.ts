@@ -15,6 +15,7 @@ import {
   measuredBriefing,
   nextFreeSlot,
   nextStep,
+  oneFile,
   outcomeOf,
   pace,
   paceRatio,
@@ -161,6 +162,11 @@ describe('production files', () => {
     expect(imagePrompt(first!, pack, channel, 'long')).toContain('red jacket');
     expect(imagePrompt(first!, pack, channel, 'long')).not.toContain('grey sari');
     expect(imagePrompt(second!, pack, channel, 'short')).toContain('9:16');
+  });
+  it('put the whole video in one file', () => {
+    const f = oneFile({ channel, kind: 'short', title: 'T', pack, voiceSeconds: 65 });
+    for (const part of ['9:16', 'Ravi at a gate', 'Sound: Bell', '## Voiceover', '## Tags', 'Hook: slow'])
+      expect(f).toContain(part);
   });
   it('open in ordinary tools', () => {
     const f = productionFiles({ channel, kind: 'long', title: 'T', pack, voiceSeconds: 65 });

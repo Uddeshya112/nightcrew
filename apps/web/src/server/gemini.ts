@@ -7,6 +7,7 @@ import {
   readReply,
   SYSTEM,
   shortVector,
+  watchModels,
 } from '@nightcrew/core';
 import type { z } from 'zod';
 import { db } from './db.ts';
@@ -74,6 +75,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 
 interface Choice {
   write: string[];
+  watch: string[];
   embed: string | undefined;
   at: number;
 }
@@ -84,7 +86,7 @@ export async function models(fresh = false): Promise<Choice> {
   const { models: found = [] } = await call<{ models?: ModelInfo[] }>('models?pageSize=1000');
   const write = flashModels(found);
   if (!write.length) throw new LimitReached('This Gemini key has no Flash model available.');
-  choice = { write, embed: embeddingModel(found), at: Date.now() };
+  choice = { write, watch: watchModels(found), embed: embeddingModel(found), at: Date.now() };
   return choice;
 }
 export const forgetModels = () => {
@@ -107,7 +109,7 @@ async function spentToday(): Promise<Set<string>> {
 const clockIn = (date: Date, timeZone = 'Asia/Kolkata') =>
   new Intl.DateTimeFormat('en', { timeZone, hour: 'numeric', minute: '2-digit' }).format(date);
 
-export async function gemini(prompt: string, videoUrl?: string): Promise<string> {
+export async function gemini(prompt: string, videoUrl?: string, use: 'write' | 'watch' = 'write'): Promise<string> {
   const body = {
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: 'user', parts: [...(videoUrl ? [{ fileData: { fileUri: videoUrl } }] : []), { text: prompt }] }],
@@ -118,7 +120,7 @@ export async function gemini(prompt: string, videoUrl?: string): Promise<string>
   };
   const spent = await spentToday();
   let busy = false;
-  for (const model of (await models()).write) {
+  for (const model of (await models())[use]) {
     if (spent.has(model)) continue;
     let r: GenerateReply;
     try {
@@ -152,8 +154,13 @@ export async function gemini(prompt: string, videoUrl?: string): Promise<string>
 }
 
 /** Gemini watches a public YouTube video from its address. Nothing is downloaded. */
-export async function watch<T extends z.ZodType>(videoId: string, prompt: string, schema: T): Promise<z.output<T>> {
-  return readReply(schema, await gemini(prompt, `https://www.youtube.com/watch?v=${videoId}`));
+export async function watch<T extends z.ZodType>(
+  videoId: string,
+  prompt: string,
+  schema: T,
+  use?: 'watch',
+): Promise<z.output<T>> {
+  return readReply(schema, await gemini(prompt, `https://www.youtube.com/watch?v=${videoId}`, use));
 }
 
 export interface Vectors {

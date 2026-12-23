@@ -128,9 +128,11 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
 
   await step.as('penn');
   await step(`Writing the script for “${it.title}”`);
+  const studied = await finds(it.channel_id, 15, true);
   const intro = await about(c, outline, 'write');
-  const { value: script, brain } = await think(
+  const first = await think(
     scriptPrompt({
+      studied,
       about: intro.text,
       idea: { title: it.idea.title ?? it.title, story: it.idea.story ?? it.title, hook: it.idea.hook ?? '' },
       minutes,
@@ -141,16 +143,41 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
     Script,
     step,
   );
+  let script = first.value;
+  const { brain } = first;
   await step('Writing titles, thumbnails, description and tags');
   const niche = await finds(it.channel_id, 10);
   const { value: pack } = await think(packagePrompt(intro.text, script.scenes, niche), Package, step);
   await step.as('marshal');
   await step('Checking the script against your rules and YouTube’s');
-  const { value: verdict } = await think(
-    checkPrompt((await about(c, outline, 'check')).text, script.scenes, pack.titles, niche),
-    Verdict,
-    step,
-  );
+  const checking = (await about(c, outline, 'check')).text;
+  let { value: verdict } = await think(checkPrompt(checking, script.scenes, pack.titles, niche), Verdict, step);
+  // A weak opening, a slow stretch or a cheap twist gets one rewrite. If that fails, the first script stands.
+  const weak = verdict.checks.filter((c) => !c.ok && ['hook', 'pace', 'twist'].includes(c.name));
+  if (weak.length) {
+    try {
+      await step('Rewriting the weak parts');
+      const better = await think(
+        scriptPrompt({
+          about: intro.text,
+          idea: { title: it.idea.title ?? it.title, story: it.idea.story ?? it.title, hook: it.idea.hook ?? '' },
+          minutes,
+          mine: await mine(it.channel_id, 6),
+          studied,
+          note: [note, ...weak.map((c) => `Fix this: ${c.note}`)].filter(Boolean).join('. '),
+          previous: script.scenes,
+        }),
+        Script,
+        step,
+      );
+      const again = await think(checkPrompt(checking, better.value.scenes, pack.titles, niche), Verdict, step);
+      script = better.value;
+      verdict = again.value;
+    } catch (e) {
+      if (!(e instanceof UserError)) throw e;
+      await step.skip(messageOf(e));
+    }
+  }
   const story = verdict.story || it.idea.story || it.title;
   const near = await noveltyOf(it.channel_id, story, itemId);
 

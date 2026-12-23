@@ -2,6 +2,7 @@
 export const PAGE_IDS = [
   'today',
   'videos',
+  'autopilot',
   'brain',
   'channel',
   'research',

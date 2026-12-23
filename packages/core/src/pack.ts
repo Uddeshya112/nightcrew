@@ -34,7 +34,7 @@ export function scriptText(scenes: Scene[]): string {
   return scenes
     .map(
       (s, i) =>
-        `[Scene ${i + 1}${s.label ? `: ${s.label}` : ''}]\n${s.voice}\n(Visual: ${s.visual || 'open'} | Sound: ${s.sound || 'none'})`,
+        `[Scene ${i + 1}${s.label ? `: ${s.label}` : ''}]\n${s.voice}\n(Visual: ${s.visual || 'open'} | Sound: ${s.sound || 'none'}${s.delivery ? ` | Delivery: ${s.delivery}` : ''})`,
     )
     .join('\n\n');
 }

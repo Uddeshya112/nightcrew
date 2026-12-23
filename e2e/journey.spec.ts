@@ -95,6 +95,7 @@ test('every page fits a phone', async ({ browser }) => {
     '/',
     '/demo',
     '/demo/videos',
+    '/demo/autopilot',
     '/demo/videos/1',
     '/demo/videos/6',
     '/demo/brain',
@@ -160,6 +161,9 @@ test('a night without any AI still leaves a report, and says what it left out', 
 
 test('keys are stored encrypted and never sent back', async () => {
   await page.goto('/desk/settings');
+  await expect(page.getByLabel('Gemini API key')).toHaveCount(0); // nobody is shown a key box by default
+  await expect(page.getByLabel('Client secret')).toHaveCount(0);
+  await page.goto('/desk/settings?advanced=1');
   await page.getByLabel('Gemini API key').fill('test-gemini-key');
   await page.locator('#gemini').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Test it' }).click();
@@ -173,7 +177,7 @@ test('keys are stored encrypted and never sent back', async () => {
   await youtube.getByRole('button', { name: 'Save' }).last().click();
   await expect(page.getByRole('button', { name: 'Connect YouTube' })).toBeVisible();
   const stored = JSON.stringify(await sql`select * from settings`);
-  const html = await (await page.request.get('/desk/settings')).text();
+  const html = await (await page.request.get('/desk/settings?advanced=1')).text();
   for (const s of ['test-gemini-key', 'test-client-secret', 'test-api-key']) {
     expect(stored).not.toContain(s);
     expect(html).not.toContain(s);
@@ -234,8 +238,9 @@ test('the shift reads, researches, brings ideas with real evidence and learns', 
   await expect(page.locator('.finds > li').first()).toContainText('9x');
   await page.getByText('What made it work').first().click();
   await expect(page.getByText('Door opens by itself').first()).toBeVisible();
-  await page.goto('/desk/runs');
-  await expect(page.locator('li', { hasText: 'gemini-3.10-flash' }).first()).toContainText('used up until tomorrow');
+  await page.goto('/desk/runs?advanced=1');
+  await expect(page.locator('li', { hasText: /gemini-3\.10-flash(?!-)/ })).toContainText('used up until tomorrow');
+  await expect(page.locator('li', { hasText: 'gemini-3.10-flash-lite' })).toContainText('requests'); // videos are watched here
   await expect(page.locator('li', { hasText: 'gemini-3.9-flash' })).toContainText('requests');
 });
 
@@ -309,7 +314,12 @@ test('turning an idea down teaches the memory, and what it learns can be undone'
   await page.locator('.changes').getByRole('button', { name: 'Undo' }).last().click();
   await expect(page.locator('.changes li').last()).toContainText('Undone');
   await expect(page.locator('.memories')).not.toContainText('Openings that start on the strange thing');
-  await expect(page.getByRole('button', { name: 'Turn on' })).toBeDisabled(); // autopilot has to be earned
+  // Autopilot is a plain switch.
+  await page.goto('/desk/autopilot');
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect(page.getByRole('heading', { name: 'Autopilot is on' })).toBeVisible();
+  await page.getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByRole('heading', { name: 'Autopilot is off' })).toBeVisible();
 });
 
 test('an own idea goes into the empty slot it was meant for', async () => {
@@ -424,7 +434,7 @@ test('the paired PC writes with Claude Code, saves the files and cuts captioned 
   for (const f of ['hear.py', 'Mukta-ExtraBold.ttf']) copyFileSync(`apps/companion/assets/${f}`, join(home, f));
   copyFileSync('apps/companion/dist/companion.mjs', join(home, 'companion.mjs'));
 
-  await page.goto('/desk/settings');
+  await page.goto('/desk/settings?advanced=1');
   await page.getByRole('button', { name: 'Get a pairing code' }).click();
   const code = await page.locator('.code strong').innerText();
   pc = spawn('node', ['companion.mjs', TEST_ENV.PUBLIC_URL, code], {

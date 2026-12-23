@@ -16,6 +16,7 @@ import { LiveLine, useLive } from './live.tsx';
 const NAMES: Record<Page, string> = {
   today: 'Today',
   videos: 'Videos',
+  autopilot: 'Autopilot',
   brain: 'Brain',
   channel: 'Channel',
   research: 'Research',
@@ -25,8 +26,8 @@ const NAMES: Record<Page, string> = {
   settings: 'Settings',
 };
 /** The four places that matter on a phone. The rest is one tap further. */
-const FIRST: Page[] = ['today', 'videos', 'brain', 'channel'];
-const REST: Page[] = ['research', 'comments', 'shorts', 'runs', 'settings'];
+const FIRST: Page[] = ['today', 'videos', 'autopilot', 'channel'];
+const REST: Page[] = ['brain', 'research', 'comments', 'shorts', 'settings'];
 
 export function DeskShell({ ws, page, children }: { ws: Workspace; page: Page; children: React.ReactNode }) {
   return (
@@ -165,8 +166,9 @@ function PcStatus() {
   const pc = ws.companions.find((c) => c.online) ?? ws.companions[0];
   if (!pc) return null;
   return (
-    <Link href={`${base}/settings#pc`} className="lamp small quiet" data-on={pc.online}>
-      {pc.name}, {!pc.online ? 'offline' : pc.info?.claude ? 'Claude Code ready' : 'online'}
+    <Link href={`${base}/settings?advanced=1#pc`} className="lamp small quiet" data-on={pc.online}>
+      {pc.name},{' '}
+      {!pc.online ? 'offline' : pc.info?.claude ? 'Claude Code ready' : pc.info?.local ? 'local model ready' : 'online'}
     </Link>
   );
 }
