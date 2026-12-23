@@ -210,6 +210,9 @@ async function draft(ask: Ask, step: Step) {
     script.title ||= reply.value.title;
     script.scenes.push(...reply.value.scenes);
     script.used.push(...reply.value.used);
+    // The plan names the cast. A part can bring in someone it did not, and they need a look too.
+    for (const c of reply.value.characters)
+      if (!script.characters.some((x) => x.name === c.name)) script.characters.push(c);
   }
   return { value: script, brain };
 }
