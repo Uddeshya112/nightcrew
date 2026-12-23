@@ -10,14 +10,23 @@ import { PRESETS } from './presets.ts';
 const SECTIONS = {
   channel: 'Channel',
   schedule: 'Schedule',
-  crew: 'Crew',
+  crew: 'Daily work',
   gemini: 'Gemini',
   youtube: 'YouTube',
   pc: 'Your PC',
 } as const;
 type Section = keyof typeof SECTIONS;
 
-export function Settings({ problem, connected }: { problem?: string; connected?: boolean }) {
+/** `advanced` is for whoever hosts the desk: /desk/settings?advanced=1. Everyone else never sees a key. */
+export function Settings({
+  problem,
+  connected,
+  advanced = false,
+}: {
+  problem?: string;
+  connected?: boolean;
+  advanced?: boolean;
+}) {
   const { ws, say, run } = useDesk();
   const told = useRef(false);
   useEffect(() => {
@@ -25,9 +34,11 @@ export function Settings({ problem, connected }: { problem?: string; connected?:
     told.current = true;
     if (problem) say(problem);
     else if (connected) say('YouTube connected. The crew is reading your private numbers now.');
-    if (problem || connected) history.replaceState(null, '', location.pathname);
-  }, [problem, connected, say]);
-  const shown = (Object.keys(SECTIONS) as Section[]).filter((s) => ws.channel || !['channel', 'schedule'].includes(s));
+    if (problem || connected) history.replaceState(null, '', location.pathname + (advanced ? '?advanced=1' : ''));
+  }, [problem, connected, advanced, say]);
+  const shown = (Object.keys(SECTIONS) as Section[]).filter(
+    (s) => (ws.channel || !['channel', 'schedule'].includes(s)) && (advanced || !['gemini', 'pc'].includes(s)),
+  );
   return (
     <div className="settings">
       <div className="settings-nav">
@@ -41,12 +52,12 @@ export function Settings({ problem, connected }: { problem?: string; connected?:
         </nav>
       </div>
       <div className="settings-list">
-        {ws.channel && <ProfileSection key={ws.channel.id} />}
+        {ws.channel && <ProfileSection key={ws.channel.id} advanced={advanced} />}
         {ws.channel && <ScheduleSection key={`s${ws.channel.id}`} />}
-        <CrewSection />
-        <GeminiSection />
-        <YouTubeSection />
-        <PcSection />
+        <CrewSection advanced={advanced} />
+        {advanced && <GeminiSection />}
+        <YouTubeSection advanced={advanced} />
+        {advanced && <PcSection />}
         {!ws.demo && (
           <section>
             <button
@@ -104,7 +115,7 @@ const KeyInput = ({ name, saved }: { name: string; saved: boolean }) => (
   />
 );
 
-function ProfileSection() {
+function ProfileSection({ advanced }: { advanced: boolean }) {
   const { ws, run, busy } = useDesk();
   const p = ws.channel!.profile;
   const form = useRef<HTMLFormElement>(null);
@@ -145,39 +156,49 @@ function ProfileSection() {
         >
           <textarea name="rules" defaultValue={p.rules} maxLength={3000} />
         </Field>
-        <Field label="Visual style">
-          <input name="style" defaultValue={p.style} maxLength={300} />
-        </Field>
-        <Field label="Voice">
-          <input name="voice" defaultValue={p.voice} maxLength={300} placeholder="My own voiceover, slow and close" />
-        </Field>
-        <div className="pair">
-          <Field label="Scripts in">
-            <select name="language" defaultValue={p.language}>
-              <option>Hindi</option>
-              <option>Hinglish</option>
-              <option>English</option>
-            </select>
-          </Field>
-          <Field label="Ideas each night">
-            <select name="mix" defaultValue={p.mix}>
-              <option value="both">Two long, one Short</option>
-              <option value="long">Long videos only</option>
-              <option value="short">Shorts only</option>
-            </select>
-          </Field>
-        </div>
-        <Field label="Search words" hint="Up to four, separated by commas. Used once a Google API key is saved.">
-          <input name="keywords" defaultValue={p.keywords} maxLength={300} />
-        </Field>
-        <div className="pair">
-          <Field label="Search in country">
-            <input name="region" defaultValue={p.region} maxLength={2} pattern="[A-Z]{2}" />
-          </Field>
-          <Field label="Videos to study each night">
-            <input name="watch" type="number" min="0" max="10" defaultValue={p.watch} />
-          </Field>
-        </div>
+        <details open={advanced}>
+          <summary>More options</summary>
+          <div className="stack">
+            <Field label="Visual style">
+              <input name="style" defaultValue={p.style} maxLength={300} />
+            </Field>
+            <Field label="Voice">
+              <input
+                name="voice"
+                defaultValue={p.voice}
+                maxLength={300}
+                placeholder="My own voiceover, slow and close"
+              />
+            </Field>
+            <div className="pair">
+              <Field label="Scripts in">
+                <select name="language" defaultValue={p.language}>
+                  <option>Hindi</option>
+                  <option>Hinglish</option>
+                  <option>English</option>
+                </select>
+              </Field>
+              <Field label="Ideas each night">
+                <select name="mix" defaultValue={p.mix}>
+                  <option value="both">Two long, one Short</option>
+                  <option value="long">Long videos only</option>
+                  <option value="short">Shorts only</option>
+                </select>
+              </Field>
+            </div>
+            <Field label="Search words" hint="Up to four, separated by commas.">
+              <input name="keywords" defaultValue={p.keywords} maxLength={300} />
+            </Field>
+            <div className="pair">
+              <Field label="Search in country">
+                <input name="region" defaultValue={p.region} maxLength={2} pattern="[A-Z]{2}" />
+              </Field>
+              <Field label="Videos to study each night">
+                <input name="watch" type="number" min="0" max="10" defaultValue={p.watch} />
+              </Field>
+            </div>
+          </div>
+        </details>
         <div>
           <button type="submit" className="primary" disabled={busy}>
             Save
@@ -251,12 +272,12 @@ function ScheduleSection() {
   );
 }
 
-function CrewSection() {
+function CrewSection({ advanced }: { advanced: boolean }) {
   const { ws, run, busy } = useDesk();
   const s = ws.setup;
   return (
     <section id="crew">
-      <h2>The night shift</h2>
+      <h2>Daily work</h2>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -266,8 +287,8 @@ function CrewSection() {
             actions.saveShift({
               dailyOn: v.dailyOn === 'on',
               dailyHour: Number(v.dailyHour),
-              timeZone: v.timeZone!,
-              brain: v.brain as 'auto' | 'gemini',
+              timeZone: v.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+              brain: (v.brain ?? s.brain) as 'auto' | 'gemini',
             }),
           );
         }}
@@ -286,23 +307,27 @@ function CrewSection() {
               ))}
             </select>
           </Field>
-          <Field label="Time zone">
-            <input name="timeZone" defaultValue={s.timeZone} />
-          </Field>
+          {advanced && (
+            <Field label="Time zone">
+              <input name="timeZone" defaultValue={s.timeZone} />
+            </Field>
+          )}
         </div>
-        <Field label="Who writes">
-          <select name="brain" defaultValue={s.brain}>
-            <option value="auto">Claude Code when my PC is on, otherwise Gemini</option>
-            <option value="gemini">Gemini, to save my Claude limit</option>
-          </select>
-        </Field>
+        {advanced && (
+          <Field label="Who writes">
+            <select name="brain" defaultValue={s.brain}>
+              <option value="auto">Claude Code when my PC is on, otherwise Gemini</option>
+              <option value="gemini">Gemini, to save my Claude limit</option>
+            </select>
+          </Field>
+        )}
         <div>
           <button type="submit" className="primary" disabled={busy}>
             Save
           </button>
         </div>
       </form>
-      {ws.channel && <Skills key={ws.channel.id} />}
+      {advanced && ws.channel && <Skills key={ws.channel.id} />}
     </section>
   );
 }
@@ -391,7 +416,7 @@ function GeminiSection() {
   );
 }
 
-function YouTubeSection() {
+function YouTubeSection({ advanced }: { advanced: boolean }) {
   const { ws, run, say, busy } = useDesk();
   const s = ws.setup;
   const ready = s.secrets.google_client_id && s.secrets.google_client_secret;
@@ -446,93 +471,117 @@ function YouTubeSection() {
         </button>
       </form>
 
-      <h3>Google API key</h3>
-      <p className="quiet">Optional. Lets the crew search all of YouTube, read comments and see video lengths.</p>
-      <Keys>
-        <Field label="API key">
-          <KeyInput name="google_api_key" saved={s.secrets.google_api_key} />
-        </Field>
-      </Keys>
-
-      <h3>Your private numbers</h3>
-      <p className="quiet">
-        Where viewers leave, click rate and watch time. YouTube shows these only to you, so they need a sign-in through
-        your own Google app.
-      </p>
-      <details open={!ready}>
-        <summary>How to set it up, about ten minutes</summary>
-        <ol className="how">
-          <li>
-            Create a project in{' '}
-            <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">
-              Google Cloud
-            </a>
-            .
-          </li>
-          <li>
-            Enable the{' '}
-            <a
-              href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
-              target="_blank"
-              rel="noreferrer"
-            >
-              YouTube Data API v3
-            </a>{' '}
-            and the{' '}
-            <a
-              href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com"
-              target="_blank"
-              rel="noreferrer"
-            >
-              YouTube Analytics API
-            </a>
-            .
-          </li>
-          <li>
-            In the{' '}
-            <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">
-              Google Auth Platform
-            </a>
-            , name the app and choose External.
-          </li>
-          <li>
-            On the Audience page, publish the app so it says “In production”. In “Testing” you would have to reconnect
-            every 7 days. If the button is not available, add your own Gmail address as a test user.
-          </li>
-          <li>
-            Under Clients, create one of type Web application with this redirect address: <code>{s.redirectUri}</code>{' '}
-            <CopyButton text={s.redirectUri} onFail={say} />
-          </li>
-        </ol>
-      </details>
-      <Keys
-        extra={
-          ready && (
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={async () => {
-                const r = await run(actions.connectChannel);
-                if (r.url) location.href = r.url;
-              }}
-            >
-              Connect YouTube
-            </button>
-          )
-        }
-      >
-        <Field label="Client ID">
-          <KeyInput name="google_client_id" saved={s.secrets.google_client_id} />
-        </Field>
-        <Field label="Client secret">
-          <KeyInput name="google_client_secret" saved={s.secrets.google_client_secret} />
-        </Field>
-      </Keys>
-      {ready && (
+      {!advanced && ready && (
+        <div>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={async () => {
+              const r = await run(actions.connectChannel);
+              if (r.url) location.href = r.url;
+            }}
+          >
+            Connect YouTube
+          </button>
+        </div>
+      )}
+      {!advanced && !ready && (
         <p className="quiet small">
-          Google will warn that the app is unverified, because it is your own. Choose Advanced, then continue.
+          Sign-in for private numbers is not set up on this desk yet. <a href="?advanced=1#youtube">Owner setup</a>
         </p>
+      )}
+      {advanced && (
+        <>
+          <h3>Google API key</h3>
+          <p className="quiet">Optional. Lets the crew search all of YouTube, read comments and see video lengths.</p>
+          <Keys>
+            <Field label="API key">
+              <KeyInput name="google_api_key" saved={s.secrets.google_api_key} />
+            </Field>
+          </Keys>
+
+          <h3>Your private numbers</h3>
+          <p className="quiet">
+            Where viewers leave, click rate and watch time. YouTube shows these only to you, so they need a sign-in
+            through your own Google app.
+          </p>
+          <details open={!ready}>
+            <summary>How to set it up, about ten minutes</summary>
+            <ol className="how">
+              <li>
+                Create a project in{' '}
+                <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noreferrer">
+                  Google Cloud
+                </a>
+                .
+              </li>
+              <li>
+                Enable the{' '}
+                <a
+                  href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  YouTube Data API v3
+                </a>{' '}
+                and the{' '}
+                <a
+                  href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  YouTube Analytics API
+                </a>
+                .
+              </li>
+              <li>
+                In the{' '}
+                <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noreferrer">
+                  Google Auth Platform
+                </a>
+                , name the app and choose External.
+              </li>
+              <li>
+                On the Audience page, publish the app so it says “In production”. In “Testing” you would have to
+                reconnect every 7 days. If the button is not available, add your own Gmail address as a test user.
+              </li>
+              <li>
+                Under Clients, create one of type Web application with this redirect address:{' '}
+                <code>{s.redirectUri}</code> <CopyButton text={s.redirectUri} onFail={say} />
+              </li>
+            </ol>
+          </details>
+          <Keys
+            extra={
+              ready && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    const r = await run(actions.connectChannel);
+                    if (r.url) location.href = r.url;
+                  }}
+                >
+                  Connect YouTube
+                </button>
+              )
+            }
+          >
+            <Field label="Client ID">
+              <KeyInput name="google_client_id" saved={s.secrets.google_client_id} />
+            </Field>
+            <Field label="Client secret">
+              <KeyInput name="google_client_secret" saved={s.secrets.google_client_secret} />
+            </Field>
+          </Keys>
+          {ready && (
+            <p className="quiet small">
+              Google will warn that the app is unverified, because it is your own. Choose Advanced, then continue.
+            </p>
+          )}
+        </>
       )}
       {removing && (
         <AskLine

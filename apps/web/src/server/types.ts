@@ -56,7 +56,6 @@ export interface Workspace {
   messages: MessageView[];
   runs: RunView[];
   usage: { model: string; calls: number; spent: boolean }[];
-  approvals: number;
   companions: { id: number; name: string; online: boolean; lastSeen: string | null; info: CompanionInfo | null }[];
   setup: Setup;
 }

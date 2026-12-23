@@ -1,7 +1,6 @@
 import { type Memory, pace, watchingAt } from '@nightcrew/core';
 import { companions } from './companion.ts';
 import { loadChannel, loadVideos } from './crew/context.ts';
-import { approvalsInARow } from './crew/index.ts';
 import { db } from './db.ts';
 import { env } from './env.ts';
 import { loadMemories, record } from './memory.ts';
@@ -52,7 +51,6 @@ export async function loadWorkspace(): Promise<Workspace> {
     messages: [],
     runs: [],
     usage: [...usage],
-    approvals: 0,
     companions: pcs.map((c) => ({ ...c, lastSeen: iso(c.lastSeen) })),
     setup: {
       secrets,
@@ -84,7 +82,6 @@ export async function loadWorkspace(): Promise<Workspace> {
     messages,
     runs,
     readings,
-    approvals,
   ] = await Promise.all([
     loadChannel(id),
     sql<{ at: Date | null; thumb: string | null }[]>`select synced_at as at, thumb from channels where id = ${id}`,
@@ -115,7 +112,6 @@ export async function loadWorkspace(): Promise<Workspace> {
     sql<
       { id: string; day: string; views: number }[]
     >`select video_id as id, day::text, views from readings where owner_id = ${id} and day > current_date - 8`,
-    approvalsInARow(id),
   ]);
   const climbing = pace(readings);
   const byId = new Map(videos.map((v) => [v.id, v]));
@@ -164,7 +160,6 @@ export async function loadWorkspace(): Promise<Workspace> {
     comments: comments.map((x) => ({ ...x, at: x.at.toISOString() })),
     messages: messages.map((x) => ({ ...x, at: x.at.toISOString() })),
     runs,
-    approvals,
   };
 }
 

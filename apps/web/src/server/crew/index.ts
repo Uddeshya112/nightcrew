@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { db } from '../db.ts';
 import { messageOf, UserError } from '../errors.ts';
 import { reviewMemory } from '../memory.ts';
-import { APPROVALS_NEEDED } from '../profile.ts';
 import { enqueue, type Handler, type Job } from '../queue.ts';
 import { preferences, savedSecrets } from '../settings.ts';
 import { brains } from '../think.ts';
@@ -15,15 +14,6 @@ import { cutShorts } from './splice.ts';
 
 const ItemJob = z.object({ itemId: z.number(), note: z.string().default('') });
 const ClipJob = z.object({ file: z.string(), count: z.number(), frame: z.enum(['blur', 'crop']) });
-
-/** Ideas approved in a row, newest first. Turning one down starts the count again. */
-export async function approvalsInARow(channelId: string): Promise<number> {
-  const rows = await db()<
-    { status: string }[]
-  >`select status from items where channel_id = ${channelId} and (approved or status = 'rejected') order by updated_at desc limit ${APPROVALS_NEEDED}`;
-  const stop = rows.findIndex((r) => r.status === 'rejected');
-  return stop === -1 ? rows.length : stop;
-}
 
 /**
  * The night shift, in the order each part needs the one before it. Only reading the channel is essential.
@@ -69,7 +59,7 @@ const daily: Handler = async (job, step) => {
     await optional(() => reviewMemory(channel, step));
   }
   const best = ideas.sort((a, b) => b.score - a.score)[0];
-  if (channel.profile.autopilot && best?.score && (await approvalsInARow(id)) >= APPROVALS_NEEDED) {
+  if (channel.profile.autopilot && best?.score) {
     await db()`update items set status = 'making' where id = ${best.id}`;
     await enqueue('pack', 'penn', id, { itemId: best.id });
   }

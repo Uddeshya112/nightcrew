@@ -27,5 +27,3 @@ export const EMPTY_STATS: ChannelStats = {
   traffic: [],
   missing: [],
 };
-/** Autopilot opens after this many approvals in a row. */
-export const APPROVALS_NEEDED = 10;

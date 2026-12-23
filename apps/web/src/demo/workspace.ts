@@ -721,7 +721,6 @@ export function demoWorkspace(now = new Date()): Workspace {
     ],
     runs,
     usage: [{ model: 'gemini-3.8-flash', calls: 14, spent: false }],
-    approvals: 6,
     companions: [
       {
         id: 1,
