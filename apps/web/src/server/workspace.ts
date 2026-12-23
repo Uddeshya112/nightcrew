@@ -94,7 +94,7 @@ export async function loadWorkspace(): Promise<Workspace> {
       from items where channel_id = ${id} and status <> 'rejected' order by updated_at desc limit 120`,
     loadVideos(id),
     sql<Dated<Find, 'publishedAt'>[]>`
-      select id, rival_id as "rivalId", rival, title, views, usual, ratio, pace, published_at as "publishedAt", duration, short, notes from finds where channel_id = ${id} order by ratio desc limit 40`,
+      select id, rival_id as "rivalId", rival, title, views, usual, ratio, pace, published_at as "publishedAt", duration, short, notes from finds where channel_id = ${id} and ratio >= 1.5 order by ratio desc limit 40`,
     sql<Workspace['rivals']>`select id, title, subs from rivals where channel_id = ${id} order by title`,
     loadMemories(id),
     sql<

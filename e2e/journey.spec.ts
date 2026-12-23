@@ -239,7 +239,8 @@ test('the shift reads, researches, brings ideas with real evidence and learns', 
   await page.getByText('What made it work').first().click();
   await expect(page.getByText('Door opens by itself').first()).toBeVisible();
   await page.goto('/desk/runs?advanced=1');
-  await expect(page.locator('li', { hasText: 'gemini-3.10-flash' }).first()).toContainText('used up until tomorrow');
+  await expect(page.locator('li', { hasText: /gemini-3\.10-flash(?!-)/ })).toContainText('used up until tomorrow');
+  await expect(page.locator('li', { hasText: 'gemini-3.10-flash-lite' })).toContainText('requests'); // videos are watched here
   await expect(page.locator('li', { hasText: 'gemini-3.9-flash' })).toContainText('requests');
 });
 

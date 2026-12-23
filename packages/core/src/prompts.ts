@@ -146,7 +146,7 @@ My recent videos:
 ${data(p.mine)}
 Last 28 days against the 28 before: ${p.windows}
 
-Videos beating their own channel's usual in this niche:
+Videos from this niche (each says how it did against its own channel's usual):
 ${data(p.finds)}
 
 Ideas already on my board, do not repeat or lightly reword them: ${p.existing.join('; ') || 'none'}

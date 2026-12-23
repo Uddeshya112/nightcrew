@@ -36,7 +36,6 @@ const PROFILE: Profile = {
   language: 'English',
   region: 'US',
   mix: 'both',
-  watch: 3,
   autopilot: false,
   cadence: { ...DEFAULT_CADENCE, short: { days: [2, 5], time: '18:00' } },
   skills: ['dialogue', 'originality', 'policy', 'thumbnail'],

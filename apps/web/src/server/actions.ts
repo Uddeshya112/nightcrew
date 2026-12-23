@@ -508,7 +508,6 @@ const ProfileForm = z.object({
   language: z.enum(['Hindi', 'Hinglish', 'English']),
   region: z.string().regex(/^[A-Z]{2}$/, 'Use a two letter country code, like IN.'),
   mix: z.enum(['both', 'long', 'short']),
-  watch: z.coerce.number().int().min(0).max(10),
 });
 export async function saveProfile(form: z.input<typeof ProfileForm>) {
   return guarded(async () => {

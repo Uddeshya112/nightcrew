@@ -12,7 +12,6 @@ export const EMPTY_PROFILE: Profile = {
   language: 'Hindi',
   region: 'IN',
   mix: 'both',
-  watch: 3,
   autopilot: false,
   cadence: DEFAULT_CADENCE,
   skills: DEFAULT_SKILLS,

@@ -175,3 +175,19 @@ describe('clips and captions', () => {
     expect(ass).not.toContain('{\\pos');
   });
 });
+
+describe('watching videos', () => {
+  const found = (...names: string[]) =>
+    names.map((n) => ({ name: `models/${n}`, supportedGenerationMethods: ['generateContent'] }));
+  it('uses the light models, so the better ones are left for writing', () => {
+    expect(core.watchModels(found('gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'))).toEqual([
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+    ]);
+    expect(core.watchModels(found('gemini-3.8-flash'))).toEqual(['gemini-3.8-flash']);
+  });
+  it('leaves more room after a long video', () => {
+    expect(core.studyGap(45)).toBe(5);
+    expect(core.studyGap(900)).toBe(27);
+  });
+});

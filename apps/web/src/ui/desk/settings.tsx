@@ -189,14 +189,9 @@ function ProfileSection({ advanced }: { advanced: boolean }) {
             <Field label="Search words" hint="Up to four, separated by commas.">
               <input name="keywords" defaultValue={p.keywords} maxLength={300} />
             </Field>
-            <div className="pair">
-              <Field label="Search in country">
-                <input name="region" defaultValue={p.region} maxLength={2} pattern="[A-Z]{2}" />
-              </Field>
-              <Field label="Videos to study each night">
-                <input name="watch" type="number" min="0" max="10" defaultValue={p.watch} />
-              </Field>
-            </div>
+            <Field label="Search in country">
+              <input name="region" defaultValue={p.region} maxLength={2} pattern="[A-Z]{2}" />
+            </Field>
           </div>
         </details>
         <div>

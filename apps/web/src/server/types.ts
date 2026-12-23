@@ -77,7 +77,6 @@ export interface Profile {
   language: string;
   region: string;
   mix: 'both' | 'long' | 'short';
-  watch: number;
   autopilot: boolean;
   /** When videos go out. */
   cadence: Cadence;
