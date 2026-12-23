@@ -479,3 +479,10 @@ export function placeMap(nodes: MapNode[], links: MapLink[], ticks = 220): Place
     y: bottom - top < 1e-6 ? 0.5 : (y[i]! - top) / (bottom - top),
   }));
 }
+
+/** A script being written again must not be told that its own story was already told. */
+export const withoutStoryOf = <T extends { kind: string; evidence: { type: string; id: string }[] }>(
+  memories: T[],
+  itemId?: number,
+): T[] =>
+  memories.filter((m) => m.kind !== 'story' || !m.evidence.some((e) => e.type === 'item' && e.id === String(itemId)));

@@ -180,7 +180,7 @@ New ideas:
 ${data(ideas.map((i, n) => `${n + 1}. ${i.title}: ${i.story}`).join('\n'))}
 Stories already made:
 ${data(bullets(told.slice(0, 30)))}
-Reject an idea when its core mechanic, main object, kind of place or ending is that of a story already made or of an idea above it in this list, even in other words. Reject it when a horror viewer has met the ending many times: the lead is already dead, sees their own death or corpse, is stuck in a loop, dreamed it or is mad, or the ghost is simply behind them. Keep what is really new.
+Reject an idea when its core mechanic, main object or ending is that of a story already made or of an idea above it in this list, even in other words. A familiar kind of place alone is no reason: another thing happening in a cinema is a new story. Reject it when a horror viewer has met the ending many times: the lead is already dead, sees their own death or corpse, is stuck in a loop, dreamed it or is mad, or the ghost is simply behind them. Keep what is really new.
 JSON: {"reject":[{"n":<number of the idea>,"why":"short, in English"}]}`;
 
 /** About how much speech one planned happening takes, and how much one reply can be trusted to write. */
@@ -241,7 +241,7 @@ Write the full voiceover script for this approved idea.
 Title: ${p.idea.title}
 Outline: ${p.idea.story}
 Opening: ${p.idea.hook || 'yours to choose'}
-${part ? `This is part ${part.n} of ${part.of} of a ${p.minutes} minute video. Write only these beats, each one played out in full:\n${data(bullets(part.beats.map((b) => b.what)))}\n${part.characters?.length ? `The characters, by these names:\n${data(bullets(part.characters.map((c) => `${c.name}: ${c.look}`)))}\n` : ''}${part.soFar ? `Already spoken, carry straight on from it and do not recap:\n${data(part.soFar)}\n` : ''}${part.n < part.of ? 'The story goes on after this part, so do not end it.' : 'This part ends the story.'}\nLength: ${words} words of voice.` : `Length: about ${p.minutes} minutes when spoken, which is ${words} words of voice.`} ${words >= 260 ? `That takes at least ${Math.round(words / 75)} scenes of 60 to 90 spoken words each. A summary is far too short.` : ''}
+${part ? `This is part ${part.n} of ${part.of} of a ${p.minutes} minute video. Write only these beats, each one played out in full:\n${data(bullets(part.beats.map((b) => b.what)))}\n${part.characters?.length ? `The characters, by these names:\n${data(bullets(part.characters.map((c) => `${c.name}: ${c.look}`)))}\n` : ''}${part.soFar ? `Already spoken, carry straight on from it and do not recap:\n${data(part.soFar)}\n` : ''}${part.n < part.of ? 'The story goes on after this part, so do not end it.' : 'This part ends the story.'}\nLength: ${words} words of voice.` : `Length: about ${p.minutes} minutes when spoken, which is ${words} words of voice.`} ${part ? `Write ${part.beats.length * 2} scenes, two for every beat, each with 4 to 6 spoken sentences in its voice, people’s own words among them. A summary is far too short.` : words >= 260 ? `That takes at least ${Math.round(words / 45)} scenes of 4 to 6 spoken sentences each. A summary is far too short.` : ''}
 Lessons from my own viewer data:
 ${data(p.mine)}
 ${p.studied ? `What the strongest videos in this niche do (learn how they hold people, never their story):\n${data(p.studied)}\n` : ''}${p.note ? `The creator asked for this change: ${p.note}\n${p.previous ? `Previous version, keep what still works:\n${data(scriptText(p.previous))}\n` : ''}` : ''}

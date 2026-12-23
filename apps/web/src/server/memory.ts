@@ -20,6 +20,7 @@ import {
   stronger,
   type TrackRecord,
   trackRecord,
+  withoutStoryOf,
 } from '@nightcrew/core';
 import type postgres from 'postgres';
 import { db, json } from './db.ts';
@@ -66,8 +67,8 @@ async function fillVectors(channelId: string): Promise<void> {
 }
 
 /** What the crew should have in mind for this task. */
-export async function recallFor(channelId: string, task: string, limit = 14): Promise<Memory[]> {
-  const memories = await loadMemories(channelId, true);
+export async function recallFor(channelId: string, task: string, exceptItem?: number, limit = 14): Promise<Memory[]> {
+  const memories = withoutStoryOf(await loadMemories(channelId, true), exceptItem);
   if (memories.length <= limit) return memories;
   const vector = memories.some((m) => m.vector) ? (await embed([task]))?.of[0] : null;
   return recall(memories, task, { vector, limit }).map((r) => r.memory);
@@ -133,9 +134,7 @@ export async function forgetStory(channelId: string, type: 'item' | 'video', id:
 
 /** Compares a story with everything already told here and everything studied elsewhere. */
 export async function noveltyOf(channelId: string, story: string, exceptItem?: number): Promise<Closest | null> {
-  const stories = (await loadMemories(channelId, true)).filter(
-    (m) => m.kind === 'story' && !m.evidence.some((e) => e.type === 'item' && e.id === String(exceptItem)),
-  );
+  const stories = withoutStoryOf(await loadMemories(channelId, true), exceptItem).filter((m) => m.kind === 'story');
   const finds = await db()<
     { id: string; title: string; notes: { hook?: string; avoid?: string } | null }[]
   >`select id, title, notes from finds where channel_id = ${channelId} order by (notes is not null) desc, at desc limit 150`;

@@ -250,7 +250,7 @@ describe('what the live test found', () => {
   it('tells the writer how many scenes a long video takes', () => {
     const p = core.scriptPrompt({ about: 'a', idea: { title: 't', story: 's', hook: '' }, minutes: 12, mine: '' });
     expect(p).toContain('1560 words');
-    expect(p).toContain('at least 21 scenes');
+    expect(p).toContain('at least 35 scenes');
   });
 });
 
@@ -289,5 +289,29 @@ describe('writing a long script in parts', () => {
     const short = core.scriptPrompt({ about: 'Niche: horror', idea, minutes: 0.8, mine: '' });
     expect(short).toContain('THIS IS A SHORT');
     expect(ask(1)).not.toContain('THIS IS A SHORT');
+  });
+});
+
+describe('what the live test showed', () => {
+  const story = (id: string) => ({ kind: 'story', evidence: [{ type: 'item', id }] });
+  it('never shows a script its own earlier story as one already told', () => {
+    const video = { kind: 'story', evidence: [{ type: 'video', id: '5' }] };
+    const rule = { kind: 'rule', evidence: [{ type: 'item', id: '5' }] };
+    expect(core.withoutStoryOf([story('5'), story('6'), video, rule], 5)).toEqual([story('6'), video, rule]);
+  });
+  it('asks a part for a number of scenes and sentences, which models keep to better than a word count', () => {
+    const p = core.scriptPrompt({
+      about: 'Niche: horror',
+      idea: { title: 't', story: 's', hook: '' },
+      minutes: 12,
+      mine: '',
+      part: { n: 1, of: 3, beats: Array.from({ length: 6 }, () => ({ what: 'x' })), words: 520, soFar: '' },
+    });
+    expect(p).toContain('12 scenes');
+    expect(p).toContain('4 to 6 spoken sentences');
+    expect(p).not.toContain('Short scenes');
+  });
+  it('lets a familiar kind of place through when what happens there is new', () => {
+    expect(core.judgePrompt([{ title: 't', story: 's' }], [])).not.toContain('kind of place or ending');
   });
 });

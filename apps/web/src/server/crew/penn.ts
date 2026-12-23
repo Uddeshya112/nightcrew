@@ -122,7 +122,9 @@ export async function writeReport(channelId: string, step: Step): Promise<{ id: 
       }
     }
     if (fresh.length < Math.min(3, r.ideas.length))
-      await step.skip('Some ideas repeated earlier stories, so they were left out');
+      await step.skip(
+        `Some ideas repeated earlier stories, so they were left out. ${rejected.join(' | ').slice(0, 900)}`,
+      );
     ideas = fresh;
   }
   const known = await db()<Evidence[]>`select id, title, rival, ratio from finds where channel_id = ${channelId}`;
@@ -239,7 +241,7 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
   await step.as('penn');
   await step(`Writing the script for “${it.title}”`);
   const studied = await finds(it.channel_id, 15, true);
-  const intro = await about(c, outline, 'write');
+  const intro = await about(c, outline, 'write', itemId);
   const told = await toldBefore(it.channel_id, itemId);
   const reused = (s: { scenes: { voice: string }[] }) =>
     recycledLines(s.scenes.map((x) => x.voice).join(' '), told.scripts);
@@ -261,7 +263,7 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
   const { value: pack } = await think(packagePrompt(intro.text, script.scenes, niche), Package, step);
   await step.as('marshal');
   await step('Checking the script against your rules and YouTube’s');
-  const checking = (await about(c, outline, 'check')).text;
+  const checking = (await about(c, outline, 'check', itemId)).text;
   let { value: verdict } = await think(
     checkPrompt(checking, script.scenes, pack.titles, niche, told.dna),
     Verdict,

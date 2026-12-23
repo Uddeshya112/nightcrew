@@ -24,6 +24,6 @@ export const HORROR_SHORT = `THIS IS A SHORT
 - The last line turns the meaning of something said earlier, and is a sentence a person would repeat.`;
 
 export const HORROR_DIRECTION = `DIRECT EVERY SCENE
-- Short scenes, so the picture changes often.
+- One moment to a scene, so the picture changes often.
 - Visual: shot size and angle, camera movement, light and shadow, and what stays hidden. Give this story its own colour plan.
 - Sound: the background bed, each effect with the word it lands on, music changes, and the silences.`;
