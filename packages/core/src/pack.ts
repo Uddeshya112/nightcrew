@@ -136,6 +136,8 @@ export function buildPack(input: {
   pack: Package;
   verdict: z.output<typeof Verdict>;
   closest?: Closest | null;
+  /** Lines carried over from earlier scripts; left out when there is no earlier script. */
+  recycled?: string[];
 }): VideoPack {
   const { script, pack, verdict, closest = null } = input;
   const minutes = spokenMinutes(script.scenes);
@@ -150,6 +152,17 @@ export function buildPack(input: {
     pinned: pack.pinned,
     checks: [
       ...measuredChecks(pack.titles, script.scenes, input.targetMinutes, closest),
+      ...(input.recycled
+        ? [
+            {
+              name: 'No reused lines',
+              ok: !input.recycled.length,
+              note: input.recycled.length
+                ? `Also in an earlier script: “${input.recycled.join('”, “')}”`
+                : 'Every line is new',
+            },
+          ]
+        : []),
       ...verdict.checks.map((c) => ({ name: CHECKS[c.name], ok: c.ok, note: c.note })),
     ],
     verdict: verdict.verdict,

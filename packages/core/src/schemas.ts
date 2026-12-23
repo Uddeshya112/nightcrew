@@ -43,6 +43,11 @@ export const Idea = z.object({
   score: number.catch(0),
   forecast: z.object({ low: number, high: number }).nullable().catch(null).default(null),
   used: list(z.string(), 20),
+  /** The story's fingerprint, in English, so a later story can be compared with it. */
+  dna: z
+    .object({ setting: text, lead: text, names: list(z.string(), 8), conflict: text, twist: text, opening: text })
+    .optional()
+    .catch(undefined),
 });
 export type Idea = z.output<typeof Idea>;
 export const Report = z.object({

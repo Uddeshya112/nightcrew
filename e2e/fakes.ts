@@ -113,6 +113,7 @@ function analytics(q: URLSearchParams) {
   return { columnHeaders: [...d.split(','), ...metrics].map((name) => ({ name })), rows };
 }
 
+let reports = 0;
 const IDEAS = [
   {
     title: 'Idea 1 <script>',
@@ -145,6 +146,7 @@ export function answer(prompt: string): object {
   if (prompt.includes('Study this video'))
     return { hook: 'Door opens by itself', structure: 's', style: 's', why: 'w', demand: 'd', avoid: 'a' };
   if (prompt.includes('Three ideas')) {
+    reports++;
     const find = /- \[(\w{11})\]/.exec(prompt.split('Videos from this niche')[1] ?? '')?.[1];
     const memory = /- \[(m\d+)\]/.exec(prompt)?.[1];
     return {
@@ -156,6 +158,15 @@ export function answer(prompt: string): object {
       ideas: IDEAS.map((i, n) => ({
         kind: 'long',
         ...i,
+        // every report tells new stories, as the originality engine requires
+        dna: {
+          setting: `place${reports}x${n}`,
+          lead: `lead${reports}x${n}`,
+          names: [`name${reports}x${n}`],
+          conflict: `threat${reports}x${n}`,
+          twist: `twist${reports}x${n}`,
+          opening: `opening${reports}x${n}`,
+        },
         hook: 'It rings again',
         why: 'w',
         from: [find, 'made-up'],

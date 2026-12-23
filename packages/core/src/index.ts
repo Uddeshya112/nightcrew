@@ -10,6 +10,7 @@ export * from './forecast.ts';
 export * from './format.ts';
 export * from './memory.ts';
 export * from './models.ts';
+export * from './originality.ts';
 export * from './pack.ts';
 export * from './parse.ts';
 export * from './prompts.ts';
