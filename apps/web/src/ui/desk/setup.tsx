@@ -62,7 +62,7 @@ export function SetupSteps() {
   const [later, setLater] = useState(false);
   const c = ws.channel;
   if (!c || later) return null;
-  const brain = ws.setup.secrets.gemini_key || ws.companions.some((p) => p.info?.claude);
+  const brain = ws.setup.secrets.gemini_key || ws.companions.some((p) => p.info?.claude || p.info?.local);
   const steps = [
     {
       done: ws.rivals.length >= 3,

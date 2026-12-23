@@ -48,7 +48,7 @@ export async function companions(): Promise<Companion[]> {
     Companion[]
   >`select id, name, info, last_seen as "lastSeen", coalesce(last_seen > now() - ${ONLINE}::interval, false) as online from companions order by online desc, last_seen desc`;
 }
-export async function onlineWith(need: 'claude' | 'ffmpeg'): Promise<boolean> {
+export async function onlineWith(need: 'claude' | 'ffmpeg' | 'local'): Promise<boolean> {
   return (await companions()).some((c) => c.online && c.info?.[need]);
 }
 

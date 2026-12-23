@@ -5,6 +5,8 @@ export const CompanionInfo = z.object({
   version: z.string().max(20),
   platform: z.string().max(40),
   claude: z.boolean(),
+  /** The local model Ollama has on this PC, if any. Older companions do not say. */
+  local: z.string().max(100).nullish(),
   ffmpeg: z.boolean(),
   whisper: z.boolean(),
   gpu: z.string().max(100).nullable(),
@@ -23,7 +25,7 @@ export const FolderFiles = z
 
 export const TASKS = {
   think: {
-    payload: z.object({ system: z.string(), prompt: z.string() }),
+    payload: z.object({ system: z.string(), prompt: z.string(), with: z.enum(['claude', 'local']).default('claude') }),
     result: z.object({ text: z.string().max(400_000) }),
   },
   transcribe: {

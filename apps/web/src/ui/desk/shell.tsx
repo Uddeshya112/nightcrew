@@ -167,7 +167,8 @@ function PcStatus() {
   if (!pc) return null;
   return (
     <Link href={`${base}/settings?advanced=1#pc`} className="lamp small quiet" data-on={pc.online}>
-      {pc.name}, {!pc.online ? 'offline' : pc.info?.claude ? 'Claude Code ready' : 'online'}
+      {pc.name},{' '}
+      {!pc.online ? 'offline' : pc.info?.claude ? 'Claude Code ready' : pc.info?.local ? 'local model ready' : 'online'}
     </Link>
   );
 }

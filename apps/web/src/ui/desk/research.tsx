@@ -26,7 +26,7 @@ export function Research() {
   const top = Math.max(1, ...finds.map((f) => f.ratio));
   const usualPace = median(ws.finds.flatMap((f) => f.pace ?? []));
   const times = ws.channel.stats.bestTimes ?? [];
-  const brain = ws.setup.secrets.gemini_key || ws.companions.some((c) => c.online && c.info?.claude);
+  const brain = ws.setup.secrets.gemini_key || ws.companions.some((c) => c.online && (c.info?.claude || c.info?.local));
   return (
     <div className="stack far">
       <div className="row between">

@@ -623,6 +623,7 @@ function PcSection() {
                 {c.info
                   ? [
                       `Claude Code ${c.info.claude ? 'ready' : 'missing'}`,
+                      `local model ${c.info.local ?? 'none'}`,
                       `ffmpeg ${c.info.ffmpeg ? 'ready' : 'missing'}`,
                       `speech to text ${c.info.whisper ? 'ready' : 'missing'}`,
                       c.info.gpu,

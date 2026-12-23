@@ -34,6 +34,8 @@ const daily: Handler = async (job, step) => {
   };
 
   await step.as('scout');
+  const [watching] = await db()`select 1 from rivals where channel_id = ${id} limit 1`;
+  if (!watching && (await brains()).length) await optional(() => suggestChannels(id, step));
   await optional(() => searchNiche(id, step));
   await optional(() => studyFinds(id, step));
   await step.as('echo');

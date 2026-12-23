@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { type CompanionInfo, TASKS, type TaskKind } from '@nightcrew/core';
 import { askClaude } from './claude.ts';
+import { askLocal, localModel } from './local.ts';
 import { type Folders, listFootage, prepare, render, saveFolder, transcribe } from './media.ts';
 import { python, run, which } from './tools.ts';
 
@@ -58,6 +59,7 @@ async function lookAround(): Promise<Omit<CompanionInfo, 'footage'>> {
     version: VERSION,
     platform: { win32: 'Windows', darwin: 'macOS' }[platform() as string] ?? platform(),
     claude: Boolean(await which('claude')),
+    local: await localModel(),
     ffmpeg: Boolean((await which('ffmpeg')) && (await which('ffprobe'))),
     whisper: py
       ? (await run(py[0]!, [...py.slice(1), '-c', 'import faster_whisper'], { timeoutMs: 60_000 })).code === 0
@@ -96,8 +98,8 @@ async function work(kind: TaskKind, payload: unknown, f: Folders, desk: Desk): P
   switch (kind) {
     case 'think': {
       const p = TASKS.think.payload.parse(payload);
-      log('Claude is writing');
-      return { text: await askClaude(p.system, p.prompt) };
+      log(p.with === 'local' ? 'The local model is writing' : 'Claude is writing');
+      return { text: await (p.with === 'local' ? askLocal : askClaude)(p.system, p.prompt) };
     }
     case 'transcribe': {
       const p = TASKS.transcribe.payload.parse(payload);
@@ -140,7 +142,7 @@ async function main() {
   const desk = new Desk(config);
   const about = await lookAround();
   log(
-    `Claude Code ${about.claude ? 'ready' : 'missing'}, ffmpeg ${about.ffmpeg ? 'ready' : 'missing'}, speech to text ${about.whisper ? 'ready' : 'missing'}${about.gpu ? `, ${about.gpu}` : ''}`,
+    `Claude Code ${about.claude ? 'ready' : 'missing'}, local model ${about.local ?? 'none'}, ffmpeg ${about.ffmpeg ? 'ready' : 'missing'}, speech to text ${about.whisper ? 'ready' : 'missing'}${about.gpu ? `, ${about.gpu}` : ''}`,
   );
   log(`On shift for ${config.url}. Keep this window open.`);
 

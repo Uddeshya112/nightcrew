@@ -46,7 +46,8 @@ async function baseline(as: string, rivalId: string): Promise<Baseline> {
 /** Videos doing far better than their own channel usually does, from chosen rivals and a niche search. */
 export async function searchNiche(channelId: string, step: Step): Promise<void> {
   const { profile, stats } = await loadChannel(channelId);
-  const words = profile.keywords
+  // With no search words of its own, the niche is what to search for.
+  const words = (profile.keywords || profile.niche)
     .split(',')
     .map((w) => w.trim())
     .filter(Boolean)
