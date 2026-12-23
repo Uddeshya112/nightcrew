@@ -166,11 +166,22 @@ Do two things.
 2. Three ideas for my next videos (${mix}). Each must rest on something above (a find, a drop, a comment, a remembered lesson) and be an original story or angle. The three must differ from each other in place, threat, narrator and way of opening. Take the demand and the craft from other videos, never their plot, characters or title.
 ${isHorror(p.about) ? `${HORROR_IDEAS}\n` : ''}${
   tellsStories(p.about)
-    ? `Every story must be new in place, lead, names, threat, twist and way of opening. "dna" describes each in a few plain English words.\n${p.told?.length ? `Already used, none of these may come back:\n${data(describeDna(p.told))}\n` : ''}${p.rejected?.length ? `Your last try was rejected, so change these completely:\n${data(bullets(p.rejected))}\n` : ''}`
+    ? `Every story must be new in place, lead, names, threat, twist and way of opening. "dna" describes each in a few plain words that are always in English, whatever the output language.\n${p.told?.length ? `Already used, none of these may come back:\n${data(describeDna(p.told))}\n` : ''}${p.rejected?.length ? `Your last try was rejected, so change these completely:\n${data(bullets(p.rejected))}\n` : ''}`
     : ''
 }Give each idea an honest forecast: its views after a week as a multiple of my usual, as a range you would bet on. Most videos land between 0.4 and 2.
 JSON, text in the output language: {"headline":"one sentence","fell":"...","leave":"...","fix":"...","topics":[{"topic":"rising topic","why":"..."}],"ideas":[{"kind":"long" or "short","title":"working title","story":"3-4 sentence outline including the twist","hook":"first 10 seconds","why":"why this should work for my channel, naming the evidence","from":["ids in square brackets that support it"],"used":["m numbers of the memories that shaped it"],"dna":{"setting":"...","lead":"...","names":["..."],"conflict":"...","twist":"...","opening":"..."},"minutes":<number>,"score":<1-10, honest>,"forecast":{"low":<number>,"high":<number>}}]}`;
 }
+
+export const judgePrompt = (
+  ideas: Pick<Idea, 'title' | 'story'>[],
+  told: string[],
+) => `Judge these new ideas. You did not write them, and you are hard to impress.
+New ideas:
+${data(ideas.map((i, n) => `${n + 1}. ${i.title}: ${i.story}`).join('\n'))}
+Stories already made:
+${data(bullets(told.slice(0, 30)))}
+Reject an idea when its core mechanic, main object, kind of place or ending is that of a story already made or of an idea above it in this list, even in other words. Reject it when a horror viewer has met the ending many times: the lead is already dead, sees their own death or corpse, is stuck in a loop, dreamed it or is mad, or the ghost is simply behind them. Keep what is really new.
+JSON: {"reject":[{"n":<number of the idea>,"why":"short, in English"}]}`;
 
 export function scriptPrompt(p: {
   about: string;
@@ -188,7 +199,7 @@ Write the full voiceover script for this approved idea.
 Title: ${p.idea.title}
 Outline: ${p.idea.story}
 Opening: ${p.idea.hook || 'yours to choose'}
-Length: about ${p.minutes} minutes when spoken (${Math.round(p.minutes * WORDS_PER_MINUTE)} words).
+Length: about ${p.minutes} minutes when spoken, which is ${Math.round(p.minutes * WORDS_PER_MINUTE)} words of voice. ${p.minutes >= 2 ? `That takes at least ${Math.round((p.minutes * WORDS_PER_MINUTE) / 75)} scenes of 60 to 90 spoken words each. A summary is far too short.` : ''}
 Lessons from my own viewer data:
 ${data(p.mine)}
 ${p.studied ? `What the strongest videos in this niche do (learn how they hold people, never their story):\n${data(p.studied)}\n` : ''}${p.note ? `The creator asked for this change: ${p.note}\n${p.previous ? `Previous version, keep what still works:\n${data(scriptText(p.previous))}\n` : ''}` : ''}

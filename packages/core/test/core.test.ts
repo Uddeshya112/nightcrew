@@ -231,3 +231,25 @@ describe('the originality engine', () => {
     expect(core.recycledLines('बिलकुल अलग कहानी जिसमें कुछ भी पुराना नहीं है', [old])).toEqual([]);
   });
 });
+
+describe('what the live test found', () => {
+  it('does not call two Hindi descriptions alike for sharing small words', () => {
+    const dna = (setting: string, x: string) => ({
+      setting,
+      lead: `lead${x}`,
+      names: [`name${x}`],
+      conflict: `threat${x}`,
+      twist: `twist${x}`,
+      opening: `opening${x}`,
+    });
+    expect(core.repeats(dna('एक पुरानी और संकीर्ण घड़ी की दुकान', 'a'), [dna('एक वीरान और पुराना सिनेमाहॉल', 'b')])).toEqual(
+      [],
+    );
+    expect(core.repeats(dna('पुरानी घड़ी की दुकान', 'a'), [dna('घड़ी की एक दुकान', 'b')])).toHaveLength(1);
+  });
+  it('tells the writer how many scenes a long video takes', () => {
+    const p = core.scriptPrompt({ about: 'a', idea: { title: 't', story: 's', hook: '' }, minutes: 12, mine: '' });
+    expect(p).toContain('1560 words');
+    expect(p).toContain('at least 21 scenes');
+  });
+});

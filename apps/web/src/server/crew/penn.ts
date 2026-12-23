@@ -4,6 +4,8 @@ import {
   checkPrompt,
   describeRecord,
   isoDay,
+  Judgement,
+  judgePrompt,
   measuredBriefing,
   Package,
   packagePrompt,
@@ -14,6 +16,7 @@ import {
   Script,
   type StoryDna,
   scriptPrompt,
+  spokenMinutes,
   tellsStories,
   tidyForecast,
   usualFor,
@@ -33,11 +36,17 @@ const saveReport = (channelId: string, data: object) =>
   db()`insert into reports values (${channelId}, ${isoDay(new Date())}, ${json(data)}) on conflict (channel_id, day) do update set data = excluded.data`;
 
 /** The fingerprints and scripts of what was already made here, newest first. */
-async function toldBefore(channelId: string, exceptItem = 0): Promise<{ dna: StoryDna[]; scripts: string[] }> {
-  const rows = await db()<{ dna: StoryDna | null; scenes: { voice: string }[] | null }[]>`
-    select idea->'dna' as dna, pack->'scenes' as scenes from items where channel_id = ${channelId} and id <> ${exceptItem} order by id desc limit 40`;
+async function toldBefore(
+  channelId: string,
+  exceptItem = 0,
+): Promise<{ dna: StoryDna[]; scripts: string[]; stories: string[] }> {
+  const rows = await db()<
+    { title: string; story: string | null; dna: StoryDna | null; scenes: { voice: string }[] | null }[]
+  >`
+    select title, idea->>'story' as story, idea->'dna' as dna, pack->'scenes' as scenes from items where channel_id = ${channelId} and id <> ${exceptItem} order by id desc limit 40`;
   return {
     dna: rows.flatMap((r) => (r.dna ? [r.dna] : [])),
+    stories: rows.map((r) => `${r.title}: ${(r.story ?? '').slice(0, 300)}`),
     scripts: rows.flatMap((r) => (r.scenes ? [r.scenes.map((s) => s.voice).join(' ')] : [])),
   };
 }
@@ -68,25 +77,41 @@ export async function writeReport(channelId: string, step: Step): Promise<{ id: 
     record: describeRecord(await record(channelId)),
     mix: c.profile.mix,
   };
-  const told = (await toldBefore(channelId)).dna;
+  const before = await toldBefore(channelId);
+  const told = before.dna;
   const { value: r, brain } = await think(reportPrompt({ ...ask, told }), Report, step);
   // Code decides what is new. A repeated story gets one more try and is otherwise left out.
   let ideas = r.ideas;
   if (tellsStories(intro.text)) {
     const fresh: typeof r.ideas = [];
     const rejected: string[] = [];
-    const keep = (list: typeof r.ideas) => {
-      for (const idea of list) {
+    const keep = async (list: typeof r.ideas) => {
+      const unlike = list.filter((idea) => {
         const why = repeats(idea.dna, [...fresh.flatMap((f) => (f.dna ? [f.dna] : [])), ...told]);
         if (why.length) rejected.push(`"${idea.title}": ${why.join('; ')}`);
+        return !why.length;
+      });
+      if (!unlike.length) return;
+      // Words cannot catch an old story retold, so a second reading does. Without it the word check stands.
+      let out = new Map<number, string>();
+      try {
+        const made = [...before.stories, ...fresh.map((f) => `${f.title}: ${f.story}`)];
+        const { value } = await think(judgePrompt(unlike, made), Judgement, step);
+        out = new Map(value.reject.map((x) => [x.n, x.why]));
+      } catch (e) {
+        if (!(e instanceof UserError)) throw e;
+        await step.skip(messageOf(e));
+      }
+      for (const [i, idea] of unlike.entries()) {
+        if (out.has(i + 1)) rejected.push(`"${idea.title}": ${out.get(i + 1)}`);
         else if (fresh.length < 3) fresh.push(idea);
       }
     };
-    keep(r.ideas);
+    await keep(r.ideas);
     if (rejected.length) {
       await step('Replacing ideas that repeat an earlier story');
       try {
-        keep((await think(reportPrompt({ ...ask, told, rejected }), Report, step)).value.ideas);
+        await keep((await think(reportPrompt({ ...ask, told, rejected }), Report, step)).value.ideas);
       } catch (e) {
         if (!(e instanceof UserError)) throw e;
         await step.skip(messageOf(e));
@@ -198,20 +223,22 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
     Verdict,
     step,
   );
-  // Anything weak, unoriginal or repeated gets one rewrite. If that fails, the first script stands, marked.
-  const weak = verdict.checks.filter(
-    (c) => !c.ok && ['hook', 'pace', 'twist', 'original', 'template'].includes(c.name),
-  );
-  const carried = reused(script);
-  if (carried.length)
-    weak.push({
-      name: 'template',
-      ok: false,
-      note: `Say these differently, an earlier script used them: ${carried.join('; ')}`,
-    });
-  if (weak.length) {
+  // Anything weak, unoriginal, repeated or far too short is rewritten, twice at most. What stays wrong is shown.
+  for (let round = 0; round < 2; round++) {
+    const fixes = verdict.checks
+      .filter((c) => !c.ok && ['hook', 'pace', 'twist', 'original', 'template'].includes(c.name))
+      .map((c) => `Fix this: ${c.note}`);
+    const carried = reused(script);
+    if (carried.length) fixes.push(`Say these differently, an earlier script used them: ${carried.join('; ')}`);
+    const length = spokenMinutes(script.scenes);
+    const short = length < minutes * 0.65;
+    if (short)
+      fixes.push(
+        `It is only ${length} minutes of speech and ${minutes} are needed. Play each moment out as full scenes with people speaking`,
+      );
+    if (!fixes.length) break;
     try {
-      await step('Rewriting the weak parts');
+      await step(short ? 'Writing the script out in full' : 'Rewriting the weak parts');
       const better = await think(
         scriptPrompt({
           about: intro.text,
@@ -220,12 +247,13 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
           mine: await mine(it.channel_id, 6),
           studied,
           told: told.dna,
-          note: [note, ...weak.map((c) => `Fix this: ${c.note}`)].filter(Boolean).join('. '),
+          note: [note, ...fixes].filter(Boolean).join('. '),
           previous: script.scenes,
         }),
         Script,
         step,
       );
+      if (short && spokenMinutes(better.value.scenes) <= length) break;
       const again = await think(
         checkPrompt(checking, better.value.scenes, pack.titles, niche, told.dna),
         Verdict,
@@ -236,6 +264,7 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
     } catch (e) {
       if (!(e instanceof UserError)) throw e;
       await step.skip(messageOf(e));
+      break;
     }
   }
   const story = verdict.story || it.idea.story || it.title;

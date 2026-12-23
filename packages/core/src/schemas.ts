@@ -60,6 +60,8 @@ export const Report = z.object({
 });
 export type Report = z.output<typeof Report>;
 
+/** Which new ideas are an old story in new words. */
+export const Judgement = z.object({ reject: list(z.object({ n: number, why: needed })) });
 export const Scene = z.object({
   label: text,
   voice: needed,

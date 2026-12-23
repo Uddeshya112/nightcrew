@@ -8,7 +8,7 @@ export const isHorror = (about: string) => HORROR.test(about);
 export const HORROR_IDEAS = `HORROR IDEAS
 - Each idea grows from its own observation about people, places or things. Think widely and give only what would surprise you.
 - The lead wants something and has something to lose, and the horror is bound up with that.
-- Avoid the worn choices: the lonely village, the young man who does not believe, the haunted mansion, the old warning nobody heeds, and endings where the lead was dead all along, it was a dream or madness, or a ghost simply appears behind them.`;
+- Avoid the worn choices: the lonely village, the young man who does not believe, the haunted mansion, the old warning nobody heeds, and endings where the lead was dead all along, they see their own death or corpse, they are stuck in a time loop, it was a dream or madness, or a ghost simply appears behind them.`;
 
 export const HORROR_SCRIPT = `WRITE A FILM, NOT A SUMMARY
 There is no set order of events. Find the shape this story needs, and do not tell it the way the last ones were told.
