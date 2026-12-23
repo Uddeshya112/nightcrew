@@ -14,8 +14,9 @@ export interface StoryDna {
 /** Stories are what repeat. A cooking channel is meant to stay in its kitchen. */
 export const tellsStories = (about: string) => /horror|ghost|bhoot|stor(y|ies)|kahani|कहानी|हॉरर|भूत|डरावन/i.test(about);
 
+// Hindi too: a model asked for English often answers in the channel's language.
 const FILLER = new Set(
-  'a an the of in on at to for from with by and or but is are was were be his her their its he she they who whom which that this as into after before when while not no young old aged middle small big new one some own'.split(
+  'एक और या का की के को में पर से है हैं था थी थे वह वो यह ये उस उसकी उसका उसके अपनी अपना अपने पुराना पुरानी पुराने युवा बूढ़ा बूढ़ी नया नई भी तो ही कि जो हुआ हुई रहा रही खुद अचानक साथ वाला वाली वाले a an the of in on at to for from with by and or but is are was were be his her their its he she they who whom which that this as into after before when while not no young old aged middle small big new one some own'.split(
     ' ',
   ),
 );

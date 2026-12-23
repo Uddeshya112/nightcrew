@@ -1,7 +1,7 @@
 import { type Drop, isShort } from './analysis.ts';
 import type { Segment } from './captions.ts';
 import { CLIP_MAX_SECONDS, CLIP_MIN_SECONDS } from './clips.ts';
-import { HORROR_DIRECTION, HORROR_IDEAS, HORROR_SCRIPT, isHorror } from './craft.ts';
+import { HORROR_DIRECTION, HORROR_IDEAS, HORROR_SCRIPT, HORROR_SHORT, isHorror } from './craft.ts';
 import { clock } from './format.ts';
 import {
   MEMORY_KIND_IDS,
@@ -13,7 +13,7 @@ import {
 } from './memory.ts';
 import { describeDna, type StoryDna, tellsStories } from './originality.ts';
 import { type ChannelVoice, scriptText } from './pack.ts';
-import type { Idea, Scene, StudyNotes } from './schemas.ts';
+import type { Beat, Idea, Scene, StudyNotes } from './schemas.ts';
 import { WORDS_PER_MINUTE } from './timing.ts';
 
 export const SYSTEM =
@@ -166,10 +166,58 @@ Do two things.
 2. Three ideas for my next videos (${mix}). Each must rest on something above (a find, a drop, a comment, a remembered lesson) and be an original story or angle. The three must differ from each other in place, threat, narrator and way of opening. Take the demand and the craft from other videos, never their plot, characters or title.
 ${isHorror(p.about) ? `${HORROR_IDEAS}\n` : ''}${
   tellsStories(p.about)
-    ? `Every story must be new in place, lead, names, threat, twist and way of opening. "dna" describes each in a few plain English words.\n${p.told?.length ? `Already used, none of these may come back:\n${data(describeDna(p.told))}\n` : ''}${p.rejected?.length ? `Your last try was rejected, so change these completely:\n${data(bullets(p.rejected))}\n` : ''}`
+    ? `Every story must be new in place, lead, names, threat, twist and way of opening. "dna" describes each in a few plain words that are always in English, whatever the output language.\n${p.told?.length ? `Already used, none of these may come back:\n${data(describeDna(p.told))}\n` : ''}${p.rejected?.length ? `Your last try was rejected, so change these completely:\n${data(bullets(p.rejected))}\n` : ''}`
     : ''
 }Give each idea an honest forecast: its views after a week as a multiple of my usual, as a range you would bet on. Most videos land between 0.4 and 2.
 JSON, text in the output language: {"headline":"one sentence","fell":"...","leave":"...","fix":"...","topics":[{"topic":"rising topic","why":"..."}],"ideas":[{"kind":"long" or "short","title":"working title","story":"3-4 sentence outline including the twist","hook":"first 10 seconds","why":"why this should work for my channel, naming the evidence","from":["ids in square brackets that support it"],"used":["m numbers of the memories that shaped it"],"dna":{"setting":"...","lead":"...","names":["..."],"conflict":"...","twist":"...","opening":"..."},"minutes":<number>,"score":<1-10, honest>,"forecast":{"low":<number>,"high":<number>}}]}`;
+}
+
+export const judgePrompt = (
+  ideas: Pick<Idea, 'title' | 'story'>[],
+  told: string[],
+) => `Judge these new ideas. You did not write them, and you are hard to impress.
+New ideas:
+${data(ideas.map((i, n) => `${n + 1}. ${i.title}: ${i.story}`).join('\n'))}
+Stories already made:
+${data(bullets(told.slice(0, 30)))}
+Reject an idea when its core mechanic, main object, kind of place or ending is that of a story already made or of an idea above it in this list, even in other words. Reject it when a horror viewer has met the ending many times: the lead is already dead, sees their own death or corpse, is stuck in a loop, dreamed it or is mad, or the ghost is simply behind them. Keep what is really new.
+JSON: {"reject":[{"n":<number of the idea>,"why":"short, in English"}]}`;
+
+/** About how much speech one planned happening takes, and how much one reply can be trusted to write. */
+const WORDS_PER_BEAT = 90;
+const WORDS_PER_PART = 550;
+
+export interface Part {
+  beats: Beat[];
+  words: number;
+}
+
+/** Models cut long scripts short, so a long one is written a stretch of beats at a time. */
+export function splitBeats(beats: Beat[], words: number): Part[] {
+  const n = Math.max(1, Math.min(beats.length, Math.ceil(words / WORDS_PER_PART)));
+  return Array.from({ length: n }, (_, i) => {
+    const mine = beats.slice(Math.round((i * beats.length) / n), Math.round(((i + 1) * beats.length) / n));
+    return { beats: mine, words: Math.ceil((words * mine.length) / beats.length) };
+  });
+}
+
+export function planPrompt(p: {
+  about: string;
+  idea: Pick<Idea, 'title' | 'story' | 'hook'>;
+  minutes: number;
+  studied?: string;
+  note?: string;
+  previous?: Scene[];
+  told?: StoryDna[];
+}): string {
+  return `${p.about}
+
+Plan the story of this approved video before any of it is written.
+Title: ${p.idea.title}
+Outline: ${p.idea.story}
+Opening: ${p.idea.hook || 'yours to choose'}
+It will run about ${p.minutes} minutes, so it needs about ${Math.round((p.minutes * WORDS_PER_MINUTE) / WORDS_PER_BEAT)} beats. A beat is one thing that happens on screen, with who does it and what it changes. No beat may repeat or only describe the one before.
+${p.studied ? `What the strongest videos in this niche do (learn how they hold people, never their story):\n${data(p.studied)}\n` : ''}${p.told?.length ? `Stories already made here. Do not reuse their places, names, scenes or shape:\n${data(describeDna(p.told))}\n` : ''}${p.note ? `The creator asked for this change: ${p.note}\n` : ''}${p.previous ? `Previous version, keep what still works:\n${data(scriptText(p.previous))}\n` : ''}${isHorror(p.about) ? `${HORROR_SCRIPT}\n` : ''}JSON: {"beats":[{"what":"what happens, concretely"}],"characters":[{"name":"...","look":"fixed appearance, precise enough to draw the same way every time"}],"twist":"what the viewer learns that changes everything, and where it was planted"}`;
 }
 
 export function scriptPrompt(p: {
@@ -181,19 +229,24 @@ export function scriptPrompt(p: {
   note?: string;
   previous?: Scene[];
   told?: StoryDna[];
+  /** One stretch of a long story that was planned first. */
+  part?: Part & { n: number; of: number; soFar: string; characters?: { name: string; look: string }[] };
 }): string {
+  const part = p.part;
+  const words = part ? part.words : Math.round(p.minutes * WORDS_PER_MINUTE);
+  const opens = !part || part.n === 1;
   return `${p.about}
 
 Write the full voiceover script for this approved idea.
 Title: ${p.idea.title}
 Outline: ${p.idea.story}
 Opening: ${p.idea.hook || 'yours to choose'}
-Length: about ${p.minutes} minutes when spoken (${Math.round(p.minutes * WORDS_PER_MINUTE)} words).
+${part ? `This is part ${part.n} of ${part.of} of a ${p.minutes} minute video. Write only these beats, each one played out in full:\n${data(bullets(part.beats.map((b) => b.what)))}\n${part.characters?.length ? `The characters, by these names:\n${data(bullets(part.characters.map((c) => `${c.name}: ${c.look}`)))}\n` : ''}${part.soFar ? `Already spoken, carry straight on from it and do not recap:\n${data(part.soFar)}\n` : ''}${part.n < part.of ? 'The story goes on after this part, so do not end it.' : 'This part ends the story.'}\nLength: ${words} words of voice.` : `Length: about ${p.minutes} minutes when spoken, which is ${words} words of voice.`} ${words >= 260 ? `That takes at least ${Math.round(words / 75)} scenes of 60 to 90 spoken words each. A summary is far too short.` : ''}
 Lessons from my own viewer data:
 ${data(p.mine)}
 ${p.studied ? `What the strongest videos in this niche do (learn how they hold people, never their story):\n${data(p.studied)}\n` : ''}${p.note ? `The creator asked for this change: ${p.note}\n${p.previous ? `Previous version, keep what still works:\n${data(scriptText(p.previous))}\n` : ''}` : ''}
-The first two lines must create a question the viewer needs answered. No greeting and no "welcome to my channel". Something must change (a new fact, danger or doubt) at least every 30-40 seconds, and the places where my viewers usually leave need an extra pull. A twist must be fair: planted early, surprising later. The story must be original.
-${p.told?.length ? `Stories already made here. Do not reuse their places, names, scenes, lines or shape:\n${data(describeDna(p.told))}\n` : ''}${isHorror(p.about) ? `${HORROR_SCRIPT}\n${HORROR_DIRECTION}\n` : ''}Before writing, work out what the studied videos do in their first 10 seconds, how they raise questions and when they answer them, and use the strongest of those methods in your own way.
+${opens ? 'The first two lines must create a question the viewer needs answered. No greeting and no "welcome to my channel". ' : ''}Something must change (a new fact, danger or doubt) at least every 30-40 seconds, and the places where my viewers usually leave need an extra pull. A twist must be fair: planted early, surprising later. The story must be original.
+${p.told?.length ? `Stories already made here. Do not reuse their places, names, scenes, lines or shape:\n${data(describeDna(p.told))}\n` : ''}${isHorror(p.about) ? `${HORROR_SCRIPT}\n${p.minutes < 2 ? `${HORROR_SHORT}\n` : ''}${HORROR_DIRECTION}\n` : ''}Before writing, work out what the studied videos do in their first 10 seconds, how they raise questions and when they answer them, and use the strongest of those methods in your own way.
 Hold the viewer to the last line: open the next question before closing the last one, cut every line that neither adds news nor tension, speak in short sentences people say aloud, and pay off what the opening promised.
 Every scene must be ready to produce: the visual names the shot size, camera movement and light; the sound names each effect or music change and the moment it happens; the delivery says tone, speed and where to pause.
 JSON: {"title":"...","scenes":[{"label":"2-4 word name of the scene that gives nothing away","voice":"exact words to speak","visual":"what is on screen: place, character by name, action, camera, light","sound":"sound effects and music with their moment, or silence","delivery":"how to speak it: tone, speed, pauses"}],"characters":[{"name":"...","look":"fixed appearance, precise enough to draw the same way every time"}],"twist":"...","used":["m numbers of the memories you followed"]}`;
@@ -219,7 +272,7 @@ You are the strict checker. Read this script and its titles before the creator s
 ${data(`${scriptText(scenes)}\n\nTitles: ${titles.join('; ')}`)}
 Videos the crew studied, to compare against:
 ${data(finds)}
-${told.length ? `Stories already made here. Fail template if this one repeats their shape, scenes or set-up:\n${data(describeDna(told))}\n` : ''}${isHorror(about) ? 'This is horror: fail hook if the first seconds hold nothing concrete and unsettling; fail pace if it reads like a summary instead of scenes; fail twist if the viewer has heard it before or nothing planted it.\n' : ''}Judge honestly; passing everything helps nobody. Check: hook (does it grip in 10 seconds), pace (any slow stretch, name the scene number), twist (earned or obvious), original (is the plot, character or title too close to anything studied, to a story already told here, or to a well-known film or show), template (would YouTube see it as repetitive or mass-made), title_true (does the video deliver the title), safe (YouTube advertiser rules: gore, self-harm, real people, children in danger).
+${told.length ? `Stories already made here. Fail template if this one repeats their shape, scenes or set-up:\n${data(describeDna(told))}\n` : ''}${isHorror(about) ? 'This is horror: fail hook if the first seconds hold nothing concrete and unsettling; fail pace if it reads like a summary or a trailer instead of things happening to people we know by name; fail twist if the ending does not explain or deepen the haunting, or nothing planted it.\n' : ''}Judge honestly; passing everything helps nobody. Check: hook (does it grip in 10 seconds), pace (any slow stretch, name the scene number), twist (earned or obvious), original (is the plot, character or title too close to anything studied, to a story already told here, or to a well-known film or show), template (would YouTube see it as repetitive or mass-made), title_true (does the video deliver the title), safe (YouTube advertiser rules: gore, self-harm, real people, children in danger).
 JSON, notes in the output language: {"checks":[{"name":"hook|pace|twist|original|template|title_true|safe","ok":true or false,"note":"specific, short"}],"verdict":"one honest sentence","story":"one plain sentence in English: who, where, what threatens them, how it opens and what the twist is"}`;
 
 export const clipPrompt = (about: string, segments: Segment[], n: number) => `${about}

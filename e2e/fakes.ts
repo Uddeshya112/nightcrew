@@ -145,6 +145,7 @@ export function answer(prompt: string): object {
     };
   if (prompt.includes('Study this video'))
     return { hook: 'Door opens by itself', structure: 's', style: 's', why: 'w', demand: 'd', avoid: 'a' };
+  if (prompt.includes('Judge these new ideas')) return { reject: [] };
   if (prompt.includes('Three ideas')) {
     reports++;
     const find = /- \[(\w{11})\]/.exec(prompt.split('Videos from this niche')[1] ?? '')?.[1];
@@ -177,11 +178,14 @@ export function answer(prompt: string): object {
       })),
     };
   }
+  if (prompt.includes('Plan the story'))
+    return { beats: Array.from({ length: 6 }, (_, n) => ({ what: `Beat ${n + 1}` })), characters: [], twist: '' };
   if (prompt.includes('full voiceover script')) {
     const changed = /asked for this change: (.+)/.exec(prompt)?.[1];
     return {
       title: 'T',
-      scenes: Array.from({ length: 6 }, (_, n) => ({
+      // A part of a long story is half of it here: every long script in these tests is written in two.
+      scenes: Array.from({ length: prompt.includes('This is part') ? 3 : 6 }, (_, n) => ({
         label: `Scene ${n + 1}`,
         voice: `${changed && !n ? `${changed}. ` : ''}${'word '.repeat(110)}`.trim(),
         visual: 'Ravi in a room',
