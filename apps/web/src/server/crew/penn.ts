@@ -7,8 +7,10 @@ import {
   Judgement,
   judgePrompt,
   measuredBriefing,
+  Outline,
   Package,
   packagePrompt,
+  planPrompt,
   Report,
   recycledLines,
   repeats,
@@ -16,12 +18,14 @@ import {
   Script,
   type StoryDna,
   scriptPrompt,
+  splitBeats,
   spokenMinutes,
   tellsStories,
   tidyForecast,
   usualFor,
   Verdict,
   type VideoPack,
+  WORDS_PER_MINUTE,
   watchingAt,
 } from '@nightcrew/core';
 import { db, json } from '../db.ts';
@@ -170,6 +174,46 @@ export async function writeMeasuredReport(channelId: string): Promise<void> {
   });
 }
 
+type Ask = Omit<Parameters<typeof scriptPrompt>[0], 'part'>;
+
+/** A short script is one reply. A long one is planned, then written a stretch at a time so it reaches its length. */
+async function draft(ask: Ask, step: Step) {
+  if (ask.minutes < 3) return think(scriptPrompt(ask), Script, step);
+  const { value: plan } = await think(planPrompt(ask), Outline, step);
+  const parts = splitBeats(plan.beats, Math.round(ask.minutes * WORDS_PER_MINUTE));
+  const script: Script = { title: '', scenes: [], characters: plan.characters, twist: plan.twist, used: [] };
+  let brain = '';
+  for (const [i, part] of parts.entries()) {
+    await step(`Writing part ${i + 1} of ${parts.length}`);
+    const prompt = scriptPrompt({
+      ...ask,
+      previous: undefined,
+      part: {
+        ...part,
+        n: i + 1,
+        of: parts.length,
+        characters: plan.characters,
+        soFar: script.scenes.map((s) => s.voice).join(' '),
+      },
+    });
+    let reply = await think(prompt, Script, step);
+    // One stretch that came back thin is asked for once more, so it does not drag the whole video down.
+    if (spokenMinutes(reply.value.scenes) * WORDS_PER_MINUTE < part.words * 0.65) {
+      const fuller = await think(
+        `${prompt}\nYour last reply was far too short. Play every beat out in full.`,
+        Script,
+        step,
+      );
+      if (spokenMinutes(fuller.value.scenes) > spokenMinutes(reply.value.scenes)) reply = fuller;
+    }
+    brain = reply.brain;
+    script.title ||= reply.value.title;
+    script.scenes.push(...reply.value.scenes);
+    script.used.push(...reply.value.used);
+  }
+  return { value: script, brain };
+}
+
 /** Script, upload package and an independent check, saved together so a half-written pack never shows. */
 export async function writePack(itemId: number, note: string, step: Step): Promise<void> {
   const [it] = await db()<
@@ -196,20 +240,17 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
   const told = await toldBefore(it.channel_id, itemId);
   const reused = (s: { scenes: { voice: string }[] }) =>
     recycledLines(s.scenes.map((x) => x.voice).join(' '), told.scripts);
-  const first = await think(
-    scriptPrompt({
-      studied,
-      about: intro.text,
-      idea: { title: it.idea.title ?? it.title, story: it.idea.story ?? it.title, hook: it.idea.hook ?? '' },
-      minutes,
-      mine: await mine(it.channel_id, 6),
-      note,
-      previous: note ? it.pack?.scenes : undefined,
-      told: told.dna,
-    }),
-    Script,
-    step,
-  );
+  const ask: Ask = {
+    studied,
+    about: intro.text,
+    idea: { title: it.idea.title ?? it.title, story: it.idea.story ?? it.title, hook: it.idea.hook ?? '' },
+    minutes,
+    mine: await mine(it.channel_id, 6),
+    note,
+    previous: note ? it.pack?.scenes : undefined,
+    told: told.dna,
+  };
+  const first = await draft(ask, step);
   let script = first.value;
   const { brain } = first;
   await step('Writing titles, thumbnails, description and tags');
@@ -239,18 +280,8 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
     if (!fixes.length) break;
     try {
       await step(short ? 'Writing the script out in full' : 'Rewriting the weak parts');
-      const better = await think(
-        scriptPrompt({
-          about: intro.text,
-          idea: { title: it.idea.title ?? it.title, story: it.idea.story ?? it.title, hook: it.idea.hook ?? '' },
-          minutes,
-          mine: await mine(it.channel_id, 6),
-          studied,
-          told: told.dna,
-          note: [note, ...fixes].filter(Boolean).join('. '),
-          previous: script.scenes,
-        }),
-        Script,
+      const better = await draft(
+        { ...ask, note: [note, ...fixes].filter(Boolean).join('. '), previous: script.scenes },
         step,
       );
       if (short && spokenMinutes(better.value.scenes) <= length) break;

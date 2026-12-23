@@ -71,6 +71,14 @@ export const Scene = z.object({
   delivery: z.string().optional().catch(undefined),
 });
 export type Scene = z.output<typeof Scene>;
+export const Beat = z.object({ what: needed });
+export type Beat = z.output<typeof Beat>;
+export const Outline = z.object({
+  beats: list(Beat, 60).refine((b) => b.length > 0, 'no beats'),
+  characters: list(z.object({ name: needed, look: text }), 20),
+  twist: text,
+});
+
 export const Script = z.object({
   title: text,
   scenes: list(Scene).refine((s) => s.length > 0, 'no scenes'),

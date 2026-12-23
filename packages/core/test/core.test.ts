@@ -253,3 +253,41 @@ describe('what the live test found', () => {
     expect(p).toContain('at least 21 scenes');
   });
 });
+
+describe('writing a long script in parts', () => {
+  const beats = Array.from({ length: 17 }, (_, i) => ({ what: `beat ${i + 1}` }));
+  const idea = { title: 't', story: 's', hook: '' };
+  const ask = (part: number) =>
+    core.scriptPrompt({
+      about: 'Niche: Hindi horror animation',
+      idea,
+      minutes: 12,
+      mine: '',
+      part: { n: part, of: 3, beats: beats.slice(0, 6), words: 520, soFar: part > 1 ? 'the lights went out' : '' },
+    });
+  it('gives every beat to one part, in order, and shares out all the words', () => {
+    const parts = core.splitBeats(beats, 1560);
+    expect(parts).toHaveLength(3);
+    expect(parts.flatMap((p) => p.beats)).toEqual(beats);
+    expect(parts.reduce((a, p) => a + p.words, 0)).toBeGreaterThanOrEqual(1560);
+    expect(Math.max(...parts.map((p) => p.words))).toBeLessThanOrEqual(600);
+  });
+  it('never makes more parts than there are beats', () => {
+    expect(core.splitBeats(beats.slice(0, 2), 1560)).toHaveLength(2);
+  });
+  it('asks one part for its own words only and opens the story once', () => {
+    expect(ask(1)).toContain('520 words');
+    expect(ask(1)).not.toContain('1560 words');
+    expect(ask(1)).toContain('first two lines');
+    expect(ask(2)).not.toContain('first two lines');
+    expect(ask(2)).toContain('the lights went out');
+  });
+  it('plans enough happenings for the length', () => {
+    expect(core.planPrompt({ about: 'a', idea, minutes: 12 })).toContain('17 beats');
+  });
+  it('asks a horror Short for a Short', () => {
+    const short = core.scriptPrompt({ about: 'Niche: horror', idea, minutes: 0.8, mine: '' });
+    expect(short).toContain('THIS IS A SHORT');
+    expect(ask(1)).not.toContain('THIS IS A SHORT');
+  });
+});
