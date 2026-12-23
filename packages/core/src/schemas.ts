@@ -55,7 +55,14 @@ export const Report = z.object({
 });
 export type Report = z.output<typeof Report>;
 
-export const Scene = z.object({ label: text, voice: needed, visual: text, sound: text });
+export const Scene = z.object({
+  label: text,
+  voice: needed,
+  visual: text,
+  sound: text,
+  /** How to speak the lines: tone, pace, pauses. Scripts written earlier have none. */
+  delivery: z.string().optional().catch(undefined),
+});
 export type Scene = z.output<typeof Scene>;
 export const Script = z.object({
   title: text,
