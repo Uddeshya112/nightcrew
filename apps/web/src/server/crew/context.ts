@@ -133,6 +133,6 @@ export async function finds(channelId: string, limit = 60, full = false): Promis
       notes: StudyNotes | null;
     }[]
   >`
-    select id, title, rival as channel, duration, short, views, ratio, notes from finds where channel_id = ${channelId} order by (notes is not null) desc, ratio desc limit ${limit}`;
+    select id, title, rival as channel, duration, short, views, ratio, notes from finds where channel_id = ${channelId} order by (notes is not null) desc, rival_id in (select id from rivals where channel_id = ${channelId}) desc nulls last, ratio desc limit ${limit}`;
   return describeFinds(rows, full);
 }

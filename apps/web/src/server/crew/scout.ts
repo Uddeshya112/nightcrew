@@ -100,10 +100,11 @@ export async function searchNiche(channelId: string, step: Step): Promise<void> 
     );
   }
 
+  const chosen = new Set(rivals.map((r) => r.id));
   const measured = [...seen.values()].flatMap(({ video, usual }) => outlier(video, usual) ?? []);
   const keep: Outlier[] = measured
-    .filter((v) => v.ratio >= 1)
-    .sort((a, b) => b.ratio - a.ratio)
+    .filter((v) => v.ratio >= 1 || chosen.has(v.channelId))
+    .sort((a, b) => Number(chosen.has(b.channelId)) - Number(chosen.has(a.channelId)) || b.ratio - a.ratio)
     .slice(0, 150);
   await db()`delete from finds where channel_id = ${channelId} and at < now() - interval '45 days'`;
   const climbing = await paces([...new Set(keep.map((v) => v.channelId))]);
@@ -175,7 +176,7 @@ export async function studyFinds(channelId: string, step: Step): Promise<void> {
     { id: string; title: string; ratio: number; duration: number }[]
   >`select id, title, ratio, duration from finds where channel_id = ${channelId} and notes is null
       and coalesce(short, duration between 1 and 180) = ${short} and (duration = 0 or duration between 5 and 1500)
-      order by ratio desc limit ${limit}`;
+      order by rival_id in (select id from rivals where channel_id = ${channelId}) desc nulls last, ratio desc limit ${limit}`;
   const rows = [...(await unseen(false, STUDY_LONG)), ...(await unseen(true, STUDY_SHORTS))];
   // Only the real service has a limit per minute to stay under.
   const paced = env().GEMINI_API.startsWith('https:');

@@ -191,3 +191,43 @@ describe('watching videos', () => {
     expect(core.studyGap(900)).toBe(27);
   });
 });
+
+describe('the horror craft', () => {
+  const ask = (about: string) =>
+    core.scriptPrompt({ about, idea: { title: 't', story: 's', hook: '' }, minutes: 5, mine: '' });
+  it('is given to horror channels and nobody else', () => {
+    expect(ask('Niche: Hindi horror animation')).toContain('WRITE A FILM');
+    expect(ask('Niche: cooking at home')).not.toContain('WRITE A FILM');
+  });
+});
+
+describe('the originality engine', () => {
+  const told = {
+    setting: 'remote village in Bihar',
+    lead: 'young man',
+    names: ['Ravi'],
+    conflict: 'voice copying his wife',
+    twist: 'the narrator is locked outside',
+    opening: 'two voices in the dark',
+  };
+  const other = {
+    setting: 'night toll booth',
+    lead: 'retired accountant',
+    names: ['Farida'],
+    conflict: 'ambulance weighing nothing',
+    twist: 'her receipts name tomorrow',
+    opening: 'a scale reads zero',
+  };
+  it('lets a new story through', () => expect(core.repeats(other, [told])).toEqual([]));
+  it('stops the same place, name or twist from coming back', () => {
+    expect(core.repeats({ ...other, setting: 'a village' }, [told])[0]).toContain('place');
+    expect(core.repeats({ ...other, names: ['ravi'] }, [told])[0]).toContain('names');
+    expect(core.repeats({ ...other, twist: 'narrator locked outside forever' }, [told])[0]).toContain('twist');
+    expect(core.repeats(undefined, [])).toHaveLength(1);
+  });
+  it('finds sentences carried over from an earlier script', () => {
+    const old = 'उस रात दरवाज़े पर तीन बार धीमी दस्तक हुई और फिर सब शांत';
+    expect(core.recycledLines(`नई शुरुआत। ${old}।`, [old])).not.toEqual([]);
+    expect(core.recycledLines('बिलकुल अलग कहानी जिसमें कुछ भी पुराना नहीं है', [old])).toEqual([]);
+  });
+});

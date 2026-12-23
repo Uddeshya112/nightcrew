@@ -8,9 +8,13 @@ import {
   Package,
   packagePrompt,
   Report,
+  recycledLines,
+  repeats,
   reportPrompt,
   Script,
+  type StoryDna,
   scriptPrompt,
+  tellsStories,
   tidyForecast,
   usualFor,
   Verdict,
@@ -28,6 +32,16 @@ import { about, finds, loadChannel, loadVideos, mine, voiceOf } from './context.
 const saveReport = (channelId: string, data: object) =>
   db()`insert into reports values (${channelId}, ${isoDay(new Date())}, ${json(data)}) on conflict (channel_id, day) do update set data = excluded.data`;
 
+/** The fingerprints and scripts of what was already made here, newest first. */
+async function toldBefore(channelId: string, exceptItem = 0): Promise<{ dna: StoryDna[]; scripts: string[] }> {
+  const rows = await db()<{ dna: StoryDna | null; scenes: { voice: string }[] | null }[]>`
+    select idea->'dna' as dna, pack->'scenes' as scenes from items where channel_id = ${channelId} and id <> ${exceptItem} order by id desc limit 40`;
+  return {
+    dna: rows.flatMap((r) => (r.dna ? [r.dna] : [])),
+    scripts: rows.flatMap((r) => (r.scenes ? [r.scenes.map((s) => s.voice).join(' ')] : [])),
+  };
+}
+
 /** Today's report and three ideas, each tied to the evidence it came from. */
 export async function writeReport(channelId: string, step: Step): Promise<{ id: number; score: number }[]> {
   await step.as('penn');
@@ -42,25 +56,49 @@ export async function writeReport(channelId: string, step: Step): Promise<{ id: 
   >`select left(text, 200) as text from comments where channel_id = ${channelId} order by likes desc limit 15`;
   const found = await finds(channelId);
   const intro = await about(c, `ideas for the next videos. ${found.slice(0, 1500)}`, 'research');
-  const { value: r, brain } = await think(
-    reportPrompt({
-      about: intro.text,
-      mine: await mine(channelId),
-      finds: found,
-      windows: w
-        ? (['views', 'minutes', 'subs'] as const).map((k) => `${k}: ${w.now[k]} (before ${w.before[k]})`).join('; ')
-        : 'no data yet',
-      existing: existing.map((i) => i.title),
-      comments: comments.map((x) => x.text),
-      record: describeRecord(await record(channelId)),
-      mix: c.profile.mix,
-    }),
-    Report,
-    step,
-  );
+  const ask = {
+    about: intro.text,
+    mine: await mine(channelId),
+    finds: found,
+    windows: w
+      ? (['views', 'minutes', 'subs'] as const).map((k) => `${k}: ${w.now[k]} (before ${w.before[k]})`).join('; ')
+      : 'no data yet',
+    existing: existing.map((i) => i.title),
+    comments: comments.map((x) => x.text),
+    record: describeRecord(await record(channelId)),
+    mix: c.profile.mix,
+  };
+  const told = (await toldBefore(channelId)).dna;
+  const { value: r, brain } = await think(reportPrompt({ ...ask, told }), Report, step);
+  // Code decides what is new. A repeated story gets one more try and is otherwise left out.
+  let ideas = r.ideas;
+  if (tellsStories(intro.text)) {
+    const fresh: typeof r.ideas = [];
+    const rejected: string[] = [];
+    const keep = (list: typeof r.ideas) => {
+      for (const idea of list) {
+        const why = repeats(idea.dna, [...fresh.flatMap((f) => (f.dna ? [f.dna] : [])), ...told]);
+        if (why.length) rejected.push(`"${idea.title}": ${why.join('; ')}`);
+        else if (fresh.length < 3) fresh.push(idea);
+      }
+    };
+    keep(r.ideas);
+    if (rejected.length) {
+      await step('Replacing ideas that repeat an earlier story');
+      try {
+        keep((await think(reportPrompt({ ...ask, told, rejected }), Report, step)).value.ideas);
+      } catch (e) {
+        if (!(e instanceof UserError)) throw e;
+        await step.skip(messageOf(e));
+      }
+    }
+    if (fresh.length < Math.min(3, r.ideas.length))
+      await step.skip('Some ideas repeated earlier stories, so they were left out');
+    ideas = fresh;
+  }
   const known = await db()<Evidence[]>`select id, title, rival, ratio from finds where channel_id = ${channelId}`;
   const made: { id: number; score: number }[] = [];
-  for (const { from, kind, forecast, used, ...idea } of r.ideas) {
+  for (const { from, kind, forecast, used, ...idea } of ideas) {
     // A model can cite a video or a memory that does not exist. Only real ones are kept as evidence.
     const full: ItemIdea = { ...idea, brain, evidence: from.flatMap((id) => known.find((k) => k.id === id) ?? []) };
     const near = await noveltyOf(channelId, `${idea.title}. ${idea.story} ${idea.hook}`);
@@ -130,6 +168,9 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
   await step(`Writing the script for “${it.title}”`);
   const studied = await finds(it.channel_id, 15, true);
   const intro = await about(c, outline, 'write');
+  const told = await toldBefore(it.channel_id, itemId);
+  const reused = (s: { scenes: { voice: string }[] }) =>
+    recycledLines(s.scenes.map((x) => x.voice).join(' '), told.scripts);
   const first = await think(
     scriptPrompt({
       studied,
@@ -139,6 +180,7 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
       mine: await mine(it.channel_id, 6),
       note,
       previous: note ? it.pack?.scenes : undefined,
+      told: told.dna,
     }),
     Script,
     step,
@@ -151,9 +193,22 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
   await step.as('marshal');
   await step('Checking the script against your rules and YouTube’s');
   const checking = (await about(c, outline, 'check')).text;
-  let { value: verdict } = await think(checkPrompt(checking, script.scenes, pack.titles, niche), Verdict, step);
-  // A weak opening, a slow stretch or a cheap twist gets one rewrite. If that fails, the first script stands.
-  const weak = verdict.checks.filter((c) => !c.ok && ['hook', 'pace', 'twist'].includes(c.name));
+  let { value: verdict } = await think(
+    checkPrompt(checking, script.scenes, pack.titles, niche, told.dna),
+    Verdict,
+    step,
+  );
+  // Anything weak, unoriginal or repeated gets one rewrite. If that fails, the first script stands, marked.
+  const weak = verdict.checks.filter(
+    (c) => !c.ok && ['hook', 'pace', 'twist', 'original', 'template'].includes(c.name),
+  );
+  const carried = reused(script);
+  if (carried.length)
+    weak.push({
+      name: 'template',
+      ok: false,
+      note: `Say these differently, an earlier script used them: ${carried.join('; ')}`,
+    });
   if (weak.length) {
     try {
       await step('Rewriting the weak parts');
@@ -164,13 +219,18 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
           minutes,
           mine: await mine(it.channel_id, 6),
           studied,
+          told: told.dna,
           note: [note, ...weak.map((c) => `Fix this: ${c.note}`)].filter(Boolean).join('. '),
           previous: script.scenes,
         }),
         Script,
         step,
       );
-      const again = await think(checkPrompt(checking, better.value.scenes, pack.titles, niche), Verdict, step);
+      const again = await think(
+        checkPrompt(checking, better.value.scenes, pack.titles, niche, told.dna),
+        Verdict,
+        step,
+      );
       script = better.value;
       verdict = again.value;
     } catch (e) {
@@ -190,6 +250,7 @@ export async function writePack(itemId: number, note: string, step: Step): Promi
       pack,
       verdict: { ...verdict, story },
       closest: near,
+      recycled: told.scripts.length ? reused(script) : undefined,
     }),
     brain,
   };
