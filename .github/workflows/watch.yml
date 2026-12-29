@@ -17,7 +17,7 @@ jobs:
           SITE: https://nightcrew.onrender.com/api/health
         run: |
           for i in 1 2 3 4 5 6; do
-            if curl --fail --silent --max-time 90 "$SITE"; then echo " is up"; exit 0; fi
+            if curl --fail --silent --show-error --max-time 90 -w ' (HTTP %{http_code} after %{time_total}s)\n' "$SITE"; then echo "The site is up."; exit 0; fi
             sleep 30
           done
           if [ -z "$HOOK" ]; then echo "::error::The site does not wake up. Press Manual Deploy in Render."; exit 1; fi
