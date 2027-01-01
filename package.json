@@ -24,7 +24,7 @@
     "fix": "biome check --write"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.15.0",
     "postgres": "^3.4.11",
